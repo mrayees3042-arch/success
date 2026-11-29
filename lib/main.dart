@@ -12743,7 +12743,7 @@ class _IncomeScreenState extends State<IncomeScreen>
 
   Future<void> _toggleAllAllocations() async {
     HapticService.heavy();
-    SoundManager.playAllHabitsDone();
+    SoundManager.playWorkoutComplete();
     final prefs = await SharedPreferences.getInstance();
     final monthKey = '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}';
     final keys = ['essentials', 'debt_payoff', 'guilt_free_fun', 'short_term_savings', 'long_term_wealth'];

@@ -270,7 +270,7 @@ class _GhazaliAccountabilityScreenState
 
   Future<void> _finishAudit() async {
     HapticService.heavy();
-    SoundManager.playAllHabitsDone();
+    SoundManager.playWorkoutComplete();
     await _saveCurrentEntry(markCompleted: true);
 
     if (!mounted) return;
