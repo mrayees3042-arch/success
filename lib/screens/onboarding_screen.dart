@@ -6,6 +6,7 @@ import 'package:success/main.dart';
 import 'package:success/providers/theme_provider.dart';
 import 'package:success/services/haptic_service.dart';
 import 'package:success/services/sound_manager.dart';
+import 'package:success/screens/username_sync_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -443,6 +444,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+          Center(
+            child: TextButton.icon(
+              icon: const Icon(Icons.cloud_sync_rounded, color: Color(0xFF00C896), size: 18),
+              label: Text(
+                'Already have cloud data? Sync by Username',
+                style: AppFonts.text(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF00C896),
+                ),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const UsernameSyncScreen(isInitialSetup: true),
+                  ),
+                );
+              },
             ),
           ),
         ],
