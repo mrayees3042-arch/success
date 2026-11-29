@@ -28,6 +28,9 @@ import 'package:success/services/psychology_report_service.dart';
 import 'package:success/services/app_open_service.dart';
 import 'package:success/core/app_fonts.dart';
 import 'package:success/screens/bluetooth_sync_sheet.dart';
+import 'package:success/screens/username_sync_screen.dart';
+import 'package:success/screens/ghazali_accountability_screen.dart';
+import 'package:success/services/firebase_sync_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1471,6 +1474,19 @@ class _MoreHubScreen extends StatelessWidget {
               icon: Icons.account_balance_wallet_rounded,
               accentColor: const Color(0xFFD4A843),
               onTap: onOpenIncome,
+            ),
+            hubCard(
+              title: 'Muhasabah & Nafs Audit',
+              subtitle: 'Imam Al-Ghazali\'s 6 steps for daily self-accountability',
+              icon: Icons.psychology_rounded,
+              accentColor: const Color(0xFFE8B84B),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const GhazaliAccountabilityScreen(),
+                  ),
+                );
+              },
             ),
             hubCard(
               title: 'Monthly Psychology Report',
@@ -4071,6 +4087,217 @@ class _TodayScreenState extends State<TodayScreen>
     );
   }
 
+  Widget _buildGhazaliAccountabilityCard() {
+    final isDark = widget.theme.isDark;
+    final cardBg = isDark ? const Color(0xFF161922) : Colors.white;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final text1 = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF1E232A);
+    final text2 = isDark ? const Color(0xFF8E8E93) : const Color(0xFF6C6C70);
+    const goldColor = Color(0xFFE8B84B);
+    const tealColor = Color(0xFF00C896);
+
+    return GestureDetector(
+      onTap: () {
+        HapticService.selection();
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => GhazaliAccountabilityScreen(
+              onSaved: () {
+                if (mounted) setState(() {});
+              },
+            ),
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: borderColor, width: 0.8),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.3)
+                  : const Color(0xFF3C321E).withValues(alpha: 0.04),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top Badge & Arabic Subtitle
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: goldColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: goldColor.withValues(alpha: 0.25),
+                      width: 0.6,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.psychology_rounded, size: 12, color: goldColor),
+                      const SizedBox(width: 5),
+                      Text(
+                        'AL-GHAZALI\'S 6-STEP METHOD',
+                        style: AppFonts.compact(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: goldColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  'المُحَاسَبَة',
+                  style: AppFonts.arabic(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: goldColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Card Title
+            Text(
+              'Muhasabah & Nafs Audit',
+              style: AppFonts.display(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: text1,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Daily cycle of intention, honest review, and compassionate repair.',
+              style: AppFonts.text(fontSize: 12, color: text2, height: 1.3),
+            ),
+            const SizedBox(height: 14),
+
+            // 3 Heart Prompts Preview Box
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF10121A) : const Color(0xFFF9F7F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.auto_stories_rounded, size: 13, color: tealColor),
+                      const SizedBox(width: 6),
+                      Text(
+                        'EVENING AUDIT PROMPTS',
+                        style: AppFonts.compact(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: tealColor,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    '1. What did I do well today?\n2. Where did I fall short?\n3. What can I learn without attacking myself?',
+                    style: AppFonts.text(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: text1,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Bottom Action Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: tealColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Ihya\' \'Ulum al-Din',
+                      style: AppFonts.compact(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: text2,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF00C896), Color(0xFF25A35A)],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: tealColor.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'OPEN 6-STEP AUDIT',
+                        style: AppFonts.compact(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, size: 12, color: Colors.white),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _prayerTile(String prayer, String arabic) {
     final done = widget.record.prayers[prayer] ?? false;
     final missed = !done && isPrayerPassed(prayer);
@@ -4681,27 +4908,31 @@ class _TodayScreenState extends State<TodayScreen>
                       ),
                       const SizedBox(height: 16),
 
-                      // 5. Water Intake (3 Chunk Pills)
+                      // 5. Imam Al-Ghazali 6-Step Self-Accountability (Muhasabah & Nafs Audit)
+                      _wrapWithStaggered(4, _buildGhazaliAccountabilityCard()),
+                      const SizedBox(height: 16),
+
+                      // 6. Water Intake (3 Chunk Pills)
                       _wrapWithStaggered(
-                        4,
+                        5,
                         KeyedSubtree(key: _waterKey, child: _waterTracker()),
                       ),
                       const SizedBox(height: 16),
 
-                      // 6. Clean Streaks
-                      _wrapWithStaggered(5, _buildNoBadHabitsCard()),
+                      // 7. Clean Streaks
+                      _wrapWithStaggered(6, _buildNoBadHabitsCard()),
                       const SizedBox(height: 16),
 
-                      // 7. Daily Mindful Reflection
-                      _wrapWithStaggered(6, _buildAgeDigitalMeter()),
+                      // 8. Daily Mindful Reflection
+                      _wrapWithStaggered(7, _buildAgeDigitalMeter()),
                       const SizedBox(height: 16),
 
-                      // 8. Fasting Card (Conditional — hidden unless active or Sunnah day)
-                      _wrapWithStaggered(7, _fastingStatusCard()),
+                      // 9. Fasting Card (Conditional — hidden unless active or Sunnah day)
+                      _wrapWithStaggered(8, _fastingStatusCard()),
                       const SizedBox(height: 16),
 
-                      // 9. Goal Deadline Date Card
-                      _wrapWithStaggered(8, _buildGoalDeadlineCard()),
+                      // 10. Goal Deadline Date Card
+                      _wrapWithStaggered(9, _buildGoalDeadlineCard()),
                     ],
                   ),
                 ),
@@ -4714,6 +4945,7 @@ class _TodayScreenState extends State<TodayScreen>
   }
 
   Widget _wrapWithStaggered(int index, Widget child) {
+    if (index >= _staggeredAnims.length) return child;
     return FadeTransition(
       opacity: _staggeredAnims[index],
       child: SlideTransition(
@@ -12478,6 +12710,55 @@ class _IncomeScreenState extends State<IncomeScreen>
   String get _debtOwedTo =>
       _debtAllocations.isNotEmpty ? _debtAllocations.first.name : '';
 
+  // --- Monthly Income Allocation state ---
+  Map<String, bool> _allocatedCategories = {};
+
+  Future<void> _loadAllocationStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final monthKey = '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}';
+    final keys = ['essentials', 'debt_payoff', 'guilt_free_fun', 'short_term_savings', 'long_term_wealth'];
+    final Map<String, bool> map = {};
+    for (final k in keys) {
+      map[k] = prefs.getBool('income_alloc_${monthKey}_$k') ?? false;
+    }
+    if (mounted) {
+      setState(() => _allocatedCategories = map);
+    }
+  }
+
+  Future<void> _toggleCategoryAllocation(String key) async {
+    HapticService.selection();
+    SoundManager.playTapClick();
+    final prefs = await SharedPreferences.getInstance();
+    final monthKey = '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}';
+    final current = _allocatedCategories[key] ?? false;
+    final next = !current;
+    await prefs.setBool('income_alloc_${monthKey}_$key', next);
+    if (mounted) {
+      setState(() {
+        _allocatedCategories[key] = next;
+      });
+    }
+  }
+
+  Future<void> _toggleAllAllocations() async {
+    HapticService.heavy();
+    SoundManager.playAllHabitsDone();
+    final prefs = await SharedPreferences.getInstance();
+    final monthKey = '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}';
+    final keys = ['essentials', 'debt_payoff', 'guilt_free_fun', 'short_term_savings', 'long_term_wealth'];
+    final allAllocated = keys.every((k) => _allocatedCategories[k] == true);
+    final target = !allAllocated;
+    final Map<String, bool> updated = {};
+    for (final k in keys) {
+      await prefs.setBool('income_alloc_${monthKey}_$k', target);
+      updated[k] = target;
+    }
+    if (mounted) {
+      setState(() => _allocatedCategories = updated);
+    }
+  }
+
   // --- Animation controllers ---
   late AnimationController _fireController;
   late AnimationController _velocityBarController;
@@ -12496,6 +12777,7 @@ class _IncomeScreenState extends State<IncomeScreen>
 
     _loadIncomeSourcesForMonth();
     _loadEditableGoals();
+    _loadAllocationStatus();
 
     // Fire emoji pulse
     _fireController = AnimationController(
@@ -13010,6 +13292,7 @@ class _IncomeScreenState extends State<IncomeScreen>
         _selectedYear--;
       }
     });
+    _loadAllocationStatus();
     _velocityBarController.reset();
     _velocityBarController.forward();
     _goalBarsController.reset();
@@ -13029,6 +13312,7 @@ class _IncomeScreenState extends State<IncomeScreen>
         _selectedYear++;
       }
     });
+    _loadAllocationStatus();
     _velocityBarController.reset();
     _velocityBarController.forward();
     _goalBarsController.reset();
@@ -14858,36 +15142,45 @@ class _IncomeScreenState extends State<IncomeScreen>
 
     final categories = [
       {
+        'key': 'essentials',
         'label': 'Essentials',
-        'pct': 0.55,
-        'pctLabel': '55%',
+        'pct': 0.75,
+        'pctLabel': '75%',
         'color': const Color(0xFF1B8A5A),
       },
       {
-        'label': 'Guilt-free fun',
+        'key': 'debt_payoff',
+        'label': 'Debt Payoff',
+        'pct': 0.15,
+        'pctLabel': '15%',
+        'color': const Color(0xFFE05656),
+      },
+      {
+        'key': 'guilt_free_fun',
+        'label': 'Guilt-free Fun',
         'pct': 0.05,
         'pctLabel': '5%',
         'color': const Color(0xFFC88B1E),
       },
       {
-        'label': 'Debt payoff',
-        'pct': 0.10,
-        'pctLabel': '10%',
-        'color': const Color(0xFF7E8694),
-      },
-      {
-        'label': 'Short-term save',
-        'pct': 0.15,
-        'pctLabel': '15%',
+        'key': 'short_term_savings',
+        'label': 'Short-term Savings',
+        'pct': 0.025,
+        'pctLabel': '2.5%',
         'color': const Color(0xFF38B289),
       },
       {
-        'label': 'Long-term wealth',
-        'pct': 0.15,
-        'pctLabel': '15%',
+        'key': 'long_term_wealth',
+        'label': 'Long-term Wealth',
+        'pct': 0.025,
+        'pctLabel': '2.5%',
         'color': const Color(0xFFD5BF6A),
       },
     ];
+
+    final allocatedCount =
+        categories.where((c) => _allocatedCategories[c['key']] == true).length;
+    final allAllocated = allocatedCount == categories.length;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -14920,10 +15213,10 @@ class _IncomeScreenState extends State<IncomeScreen>
                 flex: 3,
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.pie_chart,
-                      size: 15,
-                      color: colors.theme.isDark ? colors.text2 : const Color(0xFF5A6270),
+                    const Icon(
+                      Icons.pie_chart_rounded,
+                      size: 16,
+                      color: Color(0xFF1B8A5A),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -14961,7 +15254,7 @@ class _IncomeScreenState extends State<IncomeScreen>
                         ),
                       ),
                       child: Text(
-                        '55·5·10·15·15',
+                        '75·15·5·2.5·2.5',
                         style: AppFonts.compact(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -14974,42 +15267,113 @@ class _IncomeScreenState extends State<IncomeScreen>
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
 
-          // 5 Color-coded Rows
+          // Monthly Allocation Status & Quick Action
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: allAllocated
+                  ? const Color(0xFF1B8A5A).withValues(alpha: 0.12)
+                  : (colors.theme.isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : const Color(0xFFF4F4F6)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: allAllocated
+                    ? const Color(0xFF1B8A5A).withValues(alpha: 0.35)
+                    : (colors.theme.isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.black.withValues(alpha: 0.05)),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      allAllocated
+                          ? Icons.check_circle_rounded
+                          : Icons.account_balance_wallet_outlined,
+                      size: 15,
+                      color: allAllocated ? const Color(0xFF1B8A5A) : colors.text2,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      allAllocated
+                          ? 'Month 100% Allocated 🎉'
+                          : 'Monthly Allocation: $allocatedCount/5',
+                      style: AppFonts.compact(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: allAllocated ? const Color(0xFF1B8A5A) : colors.text1,
+                      ),
+                    ),
+                  ],
+                ),
+                GestureDetector(
+                  onTap: _toggleAllAllocations,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: allAllocated
+                          ? (colors.theme.isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06))
+                          : const Color(0xFF1B8A5A).withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      allAllocated ? 'Reset' : 'Allocate All',
+                      style: AppFonts.compact(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: allAllocated ? colors.text2 : const Color(0xFF1B8A5A),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 5 Color-coded Rows with Allocation Button
           Column(
             children: List.generate(categories.length, (i) {
               final cat = categories[i];
+              final key = cat['key'] as String;
               final col = cat['color'] as Color;
               final pct = cat['pct'] as double;
               final label = cat['label'] as String;
               final pctLabel = cat['pctLabel'] as String;
               final allocatedAmt = (baseAmount * pct).round();
+              final isAllocated = _allocatedCategories[key] ?? false;
 
               return Padding(
                 padding: EdgeInsets.only(
-                  bottom: i < categories.length - 1 ? 13.0 : 0.0,
+                  bottom: i < categories.length - 1 ? 12.0 : 0.0,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    // Dot + Label
                     Expanded(
+                      flex: 4,
                       child: Row(
                         children: [
                           Container(
-                            width: 12,
-                            height: 12,
+                            width: 10,
+                            height: 10,
                             decoration: BoxDecoration(
                               color: col,
-                              borderRadius: BorderRadius.circular(3.5),
+                              borderRadius: BorderRadius.circular(3),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 9),
                           Expanded(
                             child: Text(
                               label,
                               style: AppFonts.text(
-                                fontSize: 14,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: colors.text1,
                               ),
@@ -15019,30 +15383,79 @@ class _IncomeScreenState extends State<IncomeScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+
+                    // Amount + Percentage
+                    Expanded(
+                      flex: 3,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (hasIncome)
+                            Text(
+                              _money(allocatedAmt),
+                              style: AppFonts.display(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: colors.text1,
+                              ),
+                            ),
+                          const SizedBox(width: 6),
+                          Text(
+                            pctLabel,
+                            style: AppFonts.compact(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colors.text3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+
+                    // Interactive Allocation Button
+                    GestureDetector(
+                      onTap: () => _toggleCategoryAllocation(key),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                        decoration: BoxDecoration(
+                          color: isAllocated
+                              ? const Color(0xFF1B8A5A).withValues(alpha: 0.18)
+                              : (colors.theme.isDark
+                                  ? Colors.white.withValues(alpha: 0.05)
+                                  : Colors.black.withValues(alpha: 0.04)),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isAllocated
+                                ? const Color(0xFF1B8A5A)
+                                : (colors.theme.isDark
+                                    ? Colors.white.withValues(alpha: 0.1)
+                                    : Colors.black.withValues(alpha: 0.1)),
+                            width: 0.8,
+                          ),
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (hasIncome) ...[
-                              Text(
-                                _money(allocatedAmt),
-                                style: AppFonts.display(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.text1,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
+                            Icon(
+                              isAllocated
+                                  ? Icons.check_circle_rounded
+                                  : Icons.circle_outlined,
+                              size: 11,
+                              color: isAllocated
+                                  ? const Color(0xFF1B8A5A)
+                                  : colors.text3,
+                            ),
+                            const SizedBox(width: 4),
                             Text(
-                              pctLabel,
+                              isAllocated ? 'Allocated' : 'Allocate',
                               style: AppFonts.compact(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: colors.text3,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: isAllocated
+                                    ? const Color(0xFF1B8A5A)
+                                    : colors.text2,
                               ),
                             ),
                           ],
@@ -15054,16 +15467,16 @@ class _IncomeScreenState extends State<IncomeScreen>
               );
             }),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
 
-          // Segmented Bar at bottom
+          // Segmented Bar at bottom (scaled * 1000 to handle 2.5% cleanly)
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: SizedBox(
               height: 6,
               child: Row(
                 children: categories.map((cat) {
-                  final flex = ((cat['pct'] as double) * 100).round();
+                  final flex = ((cat['pct'] as double) * 1000).round();
                   final col = cat['color'] as Color;
                   return Expanded(
                     flex: flex,
@@ -15655,7 +16068,7 @@ class _IncomeScreenState extends State<IncomeScreen>
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.06);
 
-    final monthlyDebtAlloc = (totalEarned * 0.10).round();
+    final monthlyDebtAlloc = (totalEarned * 0.15).round();
     final remainingDebt = (_debtTotal - _debtPaid).clamp(0, _debtTotal);
     final isDebtFree = _debtTotal > 0 && remainingDebt == 0;
     final progress =
@@ -15722,11 +16135,11 @@ class _IncomeScreenState extends State<IncomeScreen>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '10% Active',
+                    '15% Active',
                     style: AppFonts.compact(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF7E8694),
+                      color: const Color(0xFFE05656),
                     ),
                   ),
                 ),
@@ -15743,7 +16156,7 @@ class _IncomeScreenState extends State<IncomeScreen>
             ),
             const SizedBox(height: 4),
             Text(
-              'Your 55/5/10/15/15 allocation reserves 10% for debt payoff. Tap below to add multiple debt allocations (e.g. Credit Card, Car Loan, Bank Loan).',
+              'Your 75/15/5/2.5/2.5 allocation reserves 15% for debt payoff. Tap below to add multiple debt allocations (e.g. Credit Card, Car Loan, Bank Loan).',
               style: AppFonts.text(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w400,
@@ -15798,11 +16211,11 @@ class _IncomeScreenState extends State<IncomeScreen>
     String etaText;
     if (isDebtFree) {
       etaText =
-          'All debts cleared! 10% slot rolled into Short-Term Save (Now 25%)';
+          'All debts cleared! 15% slot rolled into Short-Term Save';
     } else if (monthlyDebtAlloc > 0) {
       final months = (remainingDebt / monthlyDebtAlloc).ceil();
       etaText =
-          '~$months months at current 10% pace (${_money(monthlyDebtAlloc)}/mo)';
+          '~$months months at current 15% pace (${_money(monthlyDebtAlloc)}/mo)';
     } else {
       etaText = 'Log monthly income to project payoff timeline';
     }
@@ -16076,8 +16489,8 @@ class _IncomeScreenState extends State<IncomeScreen>
                     Expanded(
                       child: Text(
                         totalEarned > 0
-                            ? '${_money(monthlyDebtAlloc)} routed this month (10% allocation)'
-                            : '10% of logged income routes here automatically',
+                            ? '${_money(monthlyDebtAlloc)} routed this month (15% allocation)'
+                            : '15% of logged income routes here automatically',
                         style: AppFonts.text(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -21330,6 +21743,36 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (context) => const OnboardingScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  Divider(color: theme.border, height: 0.5, thickness: 0.5),
+                  ListTile(
+                    title: Text(
+                      'Firebase Cloud Sync',
+                      style: AppFonts.text(
+                        color: theme.text1,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Sync app data with Firebase Studio by matching username',
+                      style: AppFonts.text(color: theme.text3, fontSize: 11),
+                    ),
+                    trailing: const Icon(Icons.cloud_sync_rounded, color: Color(0xFF00C896), size: 20),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => UsernameSyncScreen(
+                            isInitialSetup: false,
+                            onSyncCompleted: () {
+                              widget.onSaved();
+                              widget.onDataRestored?.call();
+                            },
+                          ),
                         ),
                       );
                     },
