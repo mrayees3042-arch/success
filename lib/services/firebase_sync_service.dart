@@ -25,6 +25,21 @@ class FirebaseSyncService {
   static final FirebaseSyncService instance = FirebaseSyncService._internal();
   FirebaseSyncService._internal();
 
+  Timer? _autoSyncTimer;
+
+  /// Debounced background upload whenever local data changes and a username is set.
+  void scheduleAutoSyncUp() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(const Duration(seconds: 3), () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final username = prefs.getString('user_name')?.trim() ?? '';
+        if (username.isEmpty) return;
+        await uploadDataForUsername(username);
+      } catch (_) {}
+    });
+  }
+
   static const String defaultProjectId = 'muttaqin-studio';
   static const String prefKeyProjectId = 'firebase_project_id';
   static const String prefKeyApiKey = 'firebase_api_key';

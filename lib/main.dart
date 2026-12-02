@@ -668,6 +668,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         'value': jsonEncode(payload),
       });
     } catch (_) {}
+    FirebaseSyncService.instance.scheduleAutoSyncUp();
   }
 
   void _trimHistory() {
@@ -698,6 +699,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         'value': jsonEncode(_incomeLog),
       });
     } catch (_) {}
+    FirebaseSyncService.instance.scheduleAutoSyncUp();
   }
 
   Future<void> _loadExpenses() async {
@@ -789,7 +791,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       final key = 'water_${dayKey(DateTime.now())}';
       final raw = await _channel.invokeMethod<String>('getString', key);
       if (!mounted) return;
-      final value = (raw != null && raw.isNotEmpty) ? (int.tryParse(raw) ?? 1) : 1;
+      final value = (raw != null && raw.isNotEmpty) ? (int.tryParse(raw) ?? 0) : 0;
       if (mounted) {
         setState(() => _waterGlasses = value.clamp(0, 10));
       } else {
@@ -805,6 +807,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         'value': '$_waterGlasses',
       });
     } catch (_) {}
+    FirebaseSyncService.instance.scheduleAutoSyncUp();
   }
 
   void _setWaterGlasses(int count) {
@@ -7017,8 +7020,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.fromLTRB(16, 32, 16, 160),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 160),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -7669,8 +7671,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.fromLTRB(20, 30, 20, 90),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -7833,25 +7834,28 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   "Prayers ${record.prayers.entries.where((e) => e.key != 'Tahajjud' && e.value == true).length}/5 (Fard)",
               rightColor: appColors.emerald,
               appColors: appColors,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final prayer in [
-                      'Fajr',
-                      'Dhuhr',
-                      'Asr',
-                      'Maghrib',
-                      'Isha',
-                      'Tahajjud',
-                    ])
-                      Container(
-                        width: 72,
-                        margin: const EdgeInsets.only(right: 6),
-                        child: _buildPrayerCard(prayer, record, appColors),
-                      ),
-                  ],
-                ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      for (final prayer in const [
+                        'Fajr',
+                        'Dhuhr',
+                        'Asr',
+                        'Maghrib',
+                        'Isha',
+                      ])
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                            child: _buildPrayerCard(prayer, record, appColors),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  _buildPrayerCard('Tahajjud', record, appColors),
+                ],
               ),
             ),
 
@@ -16131,7 +16135,6 @@ class _IncomeScreenState extends State<IncomeScreen>
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: Row(
                   children: [
                     const Icon(
@@ -16144,9 +16147,9 @@ class _IncomeScreenState extends State<IncomeScreen>
                       child: Text(
                         'INCOME ALLOCATION',
                         style: AppFonts.text(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
+                          letterSpacing: 0.8,
                           color: colors.theme.isDark ? colors.text2 : const Color(0xFF5A6270),
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -16156,13 +16159,10 @@ class _IncomeScreenState extends State<IncomeScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Container(
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                       decoration: BoxDecoration(
                         color: colors.theme.isDark
@@ -16185,7 +16185,6 @@ class _IncomeScreenState extends State<IncomeScreen>
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -17988,7 +17987,6 @@ class _IncomeScreenState extends State<IncomeScreen>
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: Row(
                   children: [
                     Icon(Icons.route_rounded, size: 16, color: colors.gold),
@@ -17997,9 +17995,9 @@ class _IncomeScreenState extends State<IncomeScreen>
                       child: Text(
                         'PATH TO ₹3,00,000/MO',
                         style: AppFonts.text(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: 1.1,
+                          letterSpacing: 0.8,
                           color: colors.theme.isDark
                               ? colors.text2
                               : const Color(0xFF5A6270),
@@ -18011,13 +18009,10 @@ class _IncomeScreenState extends State<IncomeScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Container(
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 9, vertical: 3.5),
                       decoration: BoxDecoration(
@@ -18039,7 +18034,6 @@ class _IncomeScreenState extends State<IncomeScreen>
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -19234,8 +19228,7 @@ class _IncomeScreenState extends State<IncomeScreen>
             physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
             ),
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.only(top: 24, bottom: 100),
+            padding: const EdgeInsets.only(top: 16, bottom: 120),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
