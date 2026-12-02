@@ -5443,7 +5443,7 @@ class _TodayScreenState extends State<TodayScreen>
         : (_totalProofsCompleted > 0 ? _totalProofsCompleted - 1 : 0);
     HapticService.tapFeedback();
     if (next) {
-      SoundManager.playComplete();
+      SoundManager.playSetComplete();
     } else {
       SoundManager.playTapClick();
     }
