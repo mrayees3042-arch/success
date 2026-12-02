@@ -132,7 +132,7 @@ class _GhazaliAccountabilityScreenState
       'title': 'Muhasabah',
       'subtitle': 'Review the day with honesty',
       'quote':
-          'Review the day with honesty. Not to shame yourself, but to understand what happened. Honest reflection is different from harsh self-criticism.',
+          'Review the day with honesty: Did I finish what I started, or hide in preparation and distraction? Honest reflection is different from harsh self-criticism.',
       'psychology':
           'The Heart of the Audit: A non-judgmental financial audit of the soul. No guilt-spirals, only compassionate clarity.',
       'timing': 'Evening Check-in',

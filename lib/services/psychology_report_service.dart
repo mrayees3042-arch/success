@@ -33,6 +33,18 @@ class DailyHabitData {
   final Map<String, bool> taskBreakdown;
   final Map<String, bool> prayerBreakdown;
   final String? workoutName;
+  final int waterGlasses;
+  final String fastingStatus;
+  final Map<String, bool> extraHabits;
+  final int workoutExercisesDone;
+  final int workoutExercisesTotal;
+  final int workoutSetsDone;
+  final int workoutSetsTotal;
+  final int incomeAmount;
+  final int expenseAmount;
+  final int ghazaliCompletedSteps;
+  final bool focusWorked;
+  final bool focusProofDelivered;
 
   DailyHabitData({
     required this.date,
@@ -44,6 +56,18 @@ class DailyHabitData {
     required this.taskBreakdown,
     required this.prayerBreakdown,
     this.workoutName,
+    this.waterGlasses = 0,
+    this.fastingStatus = 'none',
+    this.extraHabits = const {},
+    this.workoutExercisesDone = 0,
+    this.workoutExercisesTotal = 0,
+    this.workoutSetsDone = 0,
+    this.workoutSetsTotal = 0,
+    this.incomeAmount = 0,
+    this.expenseAmount = 0,
+    this.ghazaliCompletedSteps = 0,
+    this.focusWorked = false,
+    this.focusProofDelivered = false,
   });
 }
 
@@ -54,6 +78,15 @@ class HabitReportData {
   final List<DailyHabitData> days;
   final Set<String>? openDates;
   final int? customAppOpens;
+  final String primaryFocusTitle;
+  final int totalProofsCompleted;
+  final int weeklyScorecardDone;
+  final int weeklyScorecardTotal;
+  final int noBadHabitsStreak;
+  final int noFastFoodStreak;
+  final int pureMindStreak;
+  final int lifePlanGoalsDone;
+  final int lifePlanGoalsTotal;
 
   HabitReportData({
     required this.userName,
@@ -62,7 +95,30 @@ class HabitReportData {
     required this.days,
     this.openDates,
     this.customAppOpens,
+    this.primaryFocusTitle = '',
+    this.totalProofsCompleted = 0,
+    this.weeklyScorecardDone = 0,
+    this.weeklyScorecardTotal = 5,
+    this.noBadHabitsStreak = 0,
+    this.noFastFoodStreak = 0,
+    this.pureMindStreak = 0,
+    this.lifePlanGoalsDone = 0,
+    this.lifePlanGoalsTotal = 0,
   });
+
+  int get totalWaterGlasses =>
+      days.fold(0, (sum, d) => sum + d.waterGlasses);
+  int get totalFastingDays =>
+      days.where((d) => d.fastingStatus == 'fasting').length;
+  int get totalWorkoutSessions =>
+      days.where((d) => d.workoutName != null && d.workoutName!.isNotEmpty).length;
+  int get totalIncome => days.fold(0, (sum, d) => sum + d.incomeAmount);
+  int get totalExpense => days.fold(0, (sum, d) => sum + d.expenseAmount);
+  int get netBalance => totalIncome - totalExpense;
+  int get totalGhazaliAudits =>
+      days.where((d) => d.ghazaliCompletedSteps > 0).length;
+  int get totalFocusProofDays =>
+      days.where((d) => d.focusProofDelivered).length;
 
   int get totalDays {
     final start = DateTime(startDate.year, startDate.month, startDate.day);
@@ -268,7 +324,262 @@ class PsychologyReportService {
       ),
     );
 
+    // Page 2+: Complete 30-Day Data Ledger (Zero Data Loss)
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          theme: pw.ThemeData.withFont(base: fontRegular, bold: fontBold),
+          buildBackground: (ctx) => pw.FullPage(
+            ignoreMargins: true,
+            child: pw.Container(color: ReportColors.darkBg),
+          ),
+        ),
+        build: (context) => _buildCompleteDataLedger(
+          data,
+          fontRegular,
+          fontBold,
+          fontSemi,
+        ),
+      ),
+    );
+
     return pdf.save();
+  }
+
+  static List<pw.Widget> _buildCompleteDataLedger(
+    HabitReportData data,
+    pw.Font fontRegular,
+    pw.Font fontBold,
+    pw.Font fontSemi,
+  ) {
+    final avgWater = data.days.isEmpty
+        ? 0.0
+        : data.totalWaterGlasses / data.days.length;
+    final extraHabitTotals = <String, int>{};
+    for (final d in data.days) {
+      d.extraHabits.forEach((k, v) {
+        extraHabitTotals[k] = (extraHabitTotals[k] ?? 0) + (v ? 1 : 0);
+      });
+    }
+
+    pw.Widget statBox(String label, String value, PdfColor accent) {
+      return pw.Expanded(
+        child: pw.Container(
+          padding: const pw.EdgeInsets.all(8),
+          decoration: pw.BoxDecoration(
+            color: ReportColors.cardBg,
+            borderRadius: pw.BorderRadius.circular(8),
+            border: pw.Border.all(color: ReportColors.border, width: 0.6),
+          ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                label,
+                style: pw.TextStyle(
+                  color: ReportColors.text2,
+                  fontSize: 7.5,
+                  font: fontSemi,
+                ),
+              ),
+              pw.SizedBox(height: 3),
+              pw.Text(
+                value,
+                style: pw.TextStyle(
+                  color: accent,
+                  fontSize: 11,
+                  font: fontBold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return [
+      pw.Text(
+        'COMPLETE 30-DAY DATA LEDGER',
+        style: pw.TextStyle(
+          color: ReportColors.gold,
+          fontSize: 10,
+          font: fontBold,
+          letterSpacing: 1.5,
+        ),
+      ),
+      pw.SizedBox(height: 3),
+      pw.Text(
+        'All Tracked Metrics — Zero Data Loss Summary',
+        style: pw.TextStyle(
+          color: ReportColors.text,
+          fontSize: 15,
+          font: fontBold,
+        ),
+      ),
+      pw.SizedBox(height: 10),
+      pw.Row(
+        children: [
+          statBox(
+            'Hydration (30d)',
+            '${data.totalWaterGlasses} gl (${avgWater.toStringAsFixed(1)}/d)',
+            ReportColors.teal,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Fasting Days',
+            '${data.totalFastingDays} days',
+            ReportColors.gold,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Workouts',
+            '${data.totalWorkoutSessions} sessions',
+            ReportColors.teal,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Muhasabah Audits',
+            '${data.totalGhazaliAudits} days',
+            ReportColors.gold,
+          ),
+        ],
+      ),
+      pw.SizedBox(height: 6),
+      pw.Row(
+        children: [
+          statBox(
+            'Income (30d)',
+            '${data.totalIncome}',
+            ReportColors.teal,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Expenses (30d)',
+            '${data.totalExpense}',
+            ReportColors.gold,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Net Balance',
+            '${data.netBalance}',
+            data.netBalance >= 0 ? ReportColors.teal : ReportColors.gold,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Focus Proofs',
+            '${data.totalFocusProofDays}d (${data.totalProofsCompleted} total)',
+            ReportColors.teal,
+          ),
+        ],
+      ),
+      pw.SizedBox(height: 6),
+      pw.Row(
+        children: [
+          statBox(
+            'Clean Streaks',
+            'Habit:${data.noBadHabitsStreak}d · Food:${data.noFastFoodStreak}d · Mind:${data.pureMindStreak}d',
+            ReportColors.text,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Weekly Outcomes',
+            '${data.weeklyScorecardDone} / ${data.weeklyScorecardTotal}',
+            ReportColors.gold,
+          ),
+          pw.SizedBox(width: 6),
+          statBox(
+            'Life Plan Goals',
+            '${data.lifePlanGoalsDone} / ${data.lifePlanGoalsTotal}',
+            ReportColors.teal,
+          ),
+        ],
+      ),
+      if (data.primaryFocusTitle.trim().isNotEmpty) ...[
+        pw.SizedBox(height: 8),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(8),
+          decoration: pw.BoxDecoration(
+            color: ReportColors.cardBg2,
+            borderRadius: pw.BorderRadius.circular(8),
+            border: pw.Border.all(color: ReportColors.gold, width: 0.5),
+          ),
+          child: pw.Text(
+            'Current 1 Primary Focus: ${data.primaryFocusTitle}',
+            style: pw.TextStyle(
+              color: ReportColors.text,
+              fontSize: 8.5,
+              font: fontSemi,
+            ),
+          ),
+        ),
+      ],
+      if (extraHabitTotals.isNotEmpty) ...[
+        pw.SizedBox(height: 8),
+        pw.Text(
+          'Extra Islamic Habits (30-Day Totals): ${extraHabitTotals.entries.map((e) => '${e.key}: ${e.value}d').join('  |  ')}',
+          style: pw.TextStyle(
+            color: ReportColors.text2,
+            fontSize: 7.5,
+            font: fontRegular,
+          ),
+        ),
+      ],
+      pw.SizedBox(height: 10),
+      pw.TableHelper.fromTextArray(
+        headerStyle: pw.TextStyle(
+          color: ReportColors.gold,
+          fontSize: 7,
+          font: fontBold,
+        ),
+        cellStyle: pw.TextStyle(
+          color: ReportColors.text,
+          fontSize: 6.8,
+          font: fontRegular,
+        ),
+        headerDecoration: const pw.BoxDecoration(color: ReportColors.cardBg),
+        rowDecoration: const pw.BoxDecoration(color: ReportColors.cardBg2),
+        border: pw.TableBorder.all(color: ReportColors.border, width: 0.4),
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        headers: const [
+          'Date',
+          'Score',
+          'Prayers',
+          'Tasks',
+          'Water',
+          'Fast',
+          'Workout',
+          'Inc / Exp',
+          'Audit',
+          'Proof',
+        ],
+        data: data.days.map((d) {
+          final wStr = d.workoutName != null && d.workoutName!.isNotEmpty
+              ? '${d.workoutName} (${d.workoutExercisesDone}/${d.workoutExercisesTotal})'
+              : '-';
+          final fStr = d.fastingStatus == 'fasting' ? 'Yes' : '-';
+          final pStr = d.focusProofDelivered
+              ? 'Proof'
+              : (d.focusWorked ? 'Work' : '-');
+          return [
+            DateFormat('dd MMM').format(d.date),
+            '${d.score}%',
+            '${d.prayersDone}/${d.prayersTotal}',
+            '${d.tasksDone}/${d.tasksTotal}',
+            '${d.waterGlasses}gl',
+            fStr,
+            wStr,
+            '${d.incomeAmount}/${d.expenseAmount}',
+            d.ghazaliCompletedSteps > 0 ? '${d.ghazaliCompletedSteps}/6' : '-',
+            pStr,
+          ];
+        }).toList(),
+      ),
+    ];
   }
 
   static pw.Widget _buildHeader(

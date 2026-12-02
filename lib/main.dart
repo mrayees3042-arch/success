@@ -434,7 +434,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   final Map<String, int> _incomeLog = {};
   final Map<String, int> _expenseLog = {};
   WorkoutProgressSnapshot? _workoutProgress;
-  int _waterGlasses = 1;
+  int _waterGlasses = 0;
 
   String _userName = '';
   int _userGoalYear = 2027;
@@ -543,7 +543,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     await _loadHistory();
     await _loadWorkoutProgress();
     await updatePrayerTimesForLocation();
-    detectLocationByIp();
+    detectLocationByIp().then((updated) {
+      if (updated && mounted) {
+        setState(() {});
+      }
+    });
   }
 
   Future<void> _loadTaskDefinitions() async {
@@ -1079,12 +1083,20 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     final messenger = ScaffoldMessenger.of(context);
     try {
       HapticService.selection();
+      final prefs = await SharedPreferences.getInstance();
       final days = <DailyHabitData>[];
       final now = DateTime.now();
       final startDate = now.subtract(const Duration(days: 29));
+      const extraHabitNames = [
+        'Quran 1 page',
+        'Evening adhkar',
+        'No phone 1hr after Fajr',
+        'Sleep before midnight',
+      ];
 
       for (var i = 29; i >= 0; i--) {
         final date = now.subtract(Duration(days: i));
+        final dateStr = dayKey(date);
         final record = _recordFor(date);
 
         final taskBreakdown = <String, bool>{};
@@ -1098,6 +1110,46 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           prayerBreakdown[p] = record.prayers[p] ?? false;
         }
 
+        // Water glasses (fallback to _waterGlasses for today if channel unavailable)
+        int waterVal = i == 0 ? _waterGlasses : 0;
+        try {
+          final rawWater = await _channel.invokeMethod<String>(
+            'getString',
+            'water_$dateStr',
+          );
+          if (rawWater != null) {
+            waterVal = (int.tryParse(rawWater) ?? waterVal).clamp(0, 10);
+          }
+        } catch (_) {}
+
+        final fastStatus = prefs.getString('fast_status_$dateStr') ?? 'none';
+
+        final extraHabits = <String, bool>{};
+        for (final name in extraHabitNames) {
+          extraHabits[name] =
+              prefs.getBool('islamic_habit_${name}_$dateStr') ?? false;
+        }
+
+        int ghazaliSteps = 0;
+        final rawGhazali = prefs.getString('ghazali_entry_$dateStr');
+        if (rawGhazali != null && rawGhazali.isNotEmpty) {
+          try {
+            final g = jsonDecode(rawGhazali) as Map<String, dynamic>;
+            if ((g['musharatahIntention'] ?? '').toString().trim().isNotEmpty) ghazaliSteps++;
+            if ((g['muraqabahNotice'] ?? '').toString().trim().isNotEmpty) ghazaliSteps++;
+            if ((g['muhasabahDidWell'] ?? '').toString().trim().isNotEmpty ||
+                (g['muhasabahFellShort'] ?? '').toString().trim().isNotEmpty ||
+                (g['muhasabahLearned'] ?? '').toString().trim().isNotEmpty) ghazaliSteps++;
+            if ((g['muaqabahRepair'] ?? '').toString().trim().isNotEmpty) ghazaliSteps++;
+            if ((g['mujahadahHabit'] ?? '').toString().trim().isNotEmpty) ghazaliSteps++;
+            if ((g['muatabahAdmonition'] ?? '').toString().trim().isNotEmpty) ghazaliSteps++;
+          } catch (_) {}
+        }
+
+        final focusWorked = prefs.getBool('primary_focus_prep_$dateStr') ?? false;
+        final focusProof = prefs.getBool('primary_focus_proof_$dateStr') ?? false;
+        final ws = record.workoutSummary;
+
         days.add(
           DailyHabitData(
             date: date,
@@ -1105,15 +1157,55 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
             tasksDone: record.taskDone,
             tasksTotal: kTodayTasks.length,
             prayersDone: record.prayerDone,
-            prayersTotal: 5,
+            prayersTotal: kPrayerNames.length,
             taskBreakdown: taskBreakdown,
             prayerBreakdown: prayerBreakdown,
-            workoutName: record.workoutSummary?.workoutName,
+            workoutName: ws?.workoutName,
+            waterGlasses: waterVal,
+            fastingStatus: fastStatus,
+            extraHabits: extraHabits,
+            workoutExercisesDone: ws?.exercisesCompleted ?? 0,
+            workoutExercisesTotal: ws?.totalExercises ?? 0,
+            workoutSetsDone: ws?.setsCompleted ?? 0,
+            workoutSetsTotal: ws?.totalSets ?? 0,
+            incomeAmount: _incomeLog[dateStr] ?? 0,
+            expenseAmount: _expenseLog[dateStr] ?? 0,
+            ghazaliCompletedSteps: ghazaliSteps,
+            focusWorked: focusWorked,
+            focusProofDelivered: focusProof,
           ),
         );
       }
 
       final openDates = await AppOpenService.getAppOpenDates();
+      final primaryFocusTitle = prefs.getString('primary_focus_title') ?? '';
+      final totalProofs = prefs.getInt('primary_focus_total_proofs') ?? 0;
+
+      final monday = now.subtract(Duration(days: now.weekday - 1));
+      int weeklyDone = 0;
+      const int weeklyTotal = 5;
+      final rawWeekly = prefs.getString('weekly_scorecard_${dayKey(monday)}');
+      if (rawWeekly != null && rawWeekly.isNotEmpty) {
+        try {
+          weeklyDone = (jsonDecode(rawWeekly) as List)
+              .where((e) => e == true)
+              .length;
+        } catch (_) {}
+      }
+
+      int lifeGoalsDone = 0;
+      int lifeGoalsTotal = 0;
+      final rawLifeGoals = prefs.getString('life_plan_goals');
+      if (rawLifeGoals != null && rawLifeGoals.isNotEmpty) {
+        try {
+          final goals = jsonDecode(rawLifeGoals) as List;
+          lifeGoalsTotal = goals.length;
+          lifeGoalsDone = goals
+              .whereType<Map<String, dynamic>>()
+              .where((g) => g['isCompleted'] == true || g['completed'] == true)
+              .length;
+        } catch (_) {}
+      }
 
       final reportData = HabitReportData(
         userName: _userName.isNotEmpty ? _userName : 'Rayees',
@@ -1121,6 +1213,15 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         endDate: now,
         days: days,
         openDates: openDates,
+        primaryFocusTitle: primaryFocusTitle,
+        totalProofsCompleted: totalProofs,
+        weeklyScorecardDone: weeklyDone,
+        weeklyScorecardTotal: weeklyTotal,
+        noBadHabitsStreak: prefs.getInt('no_bad_habits_days_clean') ?? 0,
+        noFastFoodStreak: prefs.getInt('no_fast_food_days_clean') ?? 0,
+        pureMindStreak: prefs.getInt('pure_mind_days_clean') ?? 0,
+        lifePlanGoalsDone: lifeGoalsDone,
+        lifePlanGoalsTotal: lifeGoalsTotal,
       );
 
       final pdfBytes = await PsychologyReportService.generatePdfBytes(reportData);
@@ -1597,7 +1698,7 @@ class _BottomNavBarState extends State<_BottomNavBar>
                             size: 22,
                             color: isSelected ? bubbleColor : inactiveColor,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
                             _labels[i],
                             maxLines: 1,
@@ -1610,10 +1711,10 @@ class _BottomNavBarState extends State<_BottomNavBar>
                               color: isSelected ? bubbleColor : inactiveColor,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 4),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            width: isSelected ? 12 : 0,
+                            width: isSelected ? 16 : 0,
                             height: 2.5,
                             decoration: BoxDecoration(
                               color: isSelected ? bubbleColor : Colors.transparent,
@@ -1894,6 +1995,13 @@ class _TodayScreenState extends State<TodayScreen>
   String _day = '';
   int _daysLeft = 0;
   int _countdownTick = 0;
+
+  // Primary Focus & Execution Proof (Anti-Distraction Lock)
+  String _primaryFocusTitle = '';
+  bool _primaryFocusLocked = false;
+  bool _workedOnFocusToday = false;
+  bool _proofDeliveredToday = false;
+  int _totalProofsCompleted = 0;
   String _fastStatus = 'none';
   String _fastType = 'Sunnah Fast';
   String _fastStartTime = '';
@@ -1979,6 +2087,7 @@ class _TodayScreenState extends State<TodayScreen>
     _loadFastStatus();
     _loadCleanStreaks();
     _loadNoBadHabitsState();
+    _loadPrimaryFocus();
 
     _animCtrl = AnimationController(
       vsync: this,
@@ -4311,22 +4420,25 @@ class _TodayScreenState extends State<TodayScreen>
 
     final displayName = getPrayerDisplayName(prayer, DateTime.now());
 
+    final isDark = widget.theme.isDark;
+    final tealAccent = isDark ? const Color(0xFF2DD4A8) : widget.theme.teal;
+
     Color borderColor;
     Color timeColor;
 
     if (done) {
-      borderColor = const Color(0xFF2DD4A8).withValues(alpha: 0.6); // completed border
-      timeColor = const Color(0xFF2DD4A8);
+      borderColor = tealAccent.withValues(alpha: 0.6); // completed border
+      timeColor = tealAccent;
     } else if (isNext) {
-      borderColor = const Color(0xFF2DD4A8); // current active glow border
-      timeColor = const Color(0xFF2DD4A8);
+      borderColor = tealAccent; // current active glow border
+      timeColor = tealAccent;
     } else if (missed) {
-      borderColor = widget.theme.isDark
+      borderColor = isDark
           ? Colors.white.withValues(alpha: 0.08)
           : widget.theme.border;
       timeColor = widget.theme.text3;
     } else {
-      borderColor = widget.theme.isDark
+      borderColor = isDark
           ? Colors.white.withValues(alpha: 0.05)
           : widget.theme.border;
       timeColor = widget.theme.text2;
@@ -4337,10 +4449,19 @@ class _TodayScreenState extends State<TodayScreen>
       child: Container(
         decoration: BoxDecoration(
           color: done
-              ? const Color(0xFF2DD4A8).withValues(alpha: 0.08)
+              ? tealAccent.withValues(alpha: 0.08)
               : widget.theme.card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: borderColor, width: isNext ? 1.2 : 0.5),
+          boxShadow: isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Column(
@@ -4354,7 +4475,7 @@ class _TodayScreenState extends State<TodayScreen>
               style: AppFonts.compact(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: done ? const Color(0xFF2DD4A8) : widget.theme.text1,
+                color: done ? tealAccent : widget.theme.text1,
               ),
             ),
             const SizedBox(height: 3),
@@ -4363,7 +4484,7 @@ class _TodayScreenState extends State<TodayScreen>
               maxLines: 1,
               style: AppFonts.compact(
                 fontSize: 11,
-                fontWeight: FontWeight.w400,
+                fontWeight: FontWeight.w500,
                 color: timeColor,
               ),
             ),
@@ -4374,20 +4495,24 @@ class _TodayScreenState extends State<TodayScreen>
               height: 14,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: done ? const Color(0xFF2DD4A8) : Colors.transparent,
+                color: done ? tealAccent : Colors.transparent,
                 border: Border.all(
-                  color: done ? const Color(0xFF2DD4A8) : widget.theme.border,
+                  color: done ? tealAccent : widget.theme.border,
                   width: 1.0,
                 ),
               ),
               child: done
-                  ? const Icon(Icons.check_rounded, color: Colors.black, size: 10)
+                  ? Icon(
+                      Icons.check_rounded,
+                      color: isDark ? Colors.black : Colors.white,
+                      size: 10,
+                    )
                   : (isNext
                       ? Container(
                           margin: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xFF2DD4A8),
+                            color: tealAccent,
                           ),
                         )
                       : null),
@@ -4495,24 +4620,35 @@ class _TodayScreenState extends State<TodayScreen>
     }
 
     final isTomorrow = nextPrayer['isTomorrow'] == 'true';
+    final isDark = widget.theme.isDark;
+    final tealAccent = isDark ? const Color(0xFF2DD4A8) : widget.theme.teal;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: widget.theme.isDark ? const Color(0xFF18181C) : Colors.white,
+        color: isDark ? const Color(0xFF18181C) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: widget.theme.isDark
+          color: isDark
               ? Colors.white.withValues(alpha: 0.08)
               : Colors.black.withValues(alpha: 0.06),
           width: 0.5,
         ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF3C321E).withValues(alpha: 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          PulsingDot(color: const Color(0xFF2DD4A8), size: 10),
+          PulsingDot(color: tealAccent, size: 10),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -4546,8 +4682,8 @@ class _TodayScreenState extends State<TodayScreen>
                       nextPrayer['time']!,
                       style: AppFonts.text(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF2DD4A8),
+                        fontWeight: FontWeight.w700,
+                        color: tealAccent,
                       ),
                     ),
                   ],
@@ -4559,10 +4695,10 @@ class _TodayScreenState extends State<TodayScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF2DD4A8).withValues(alpha: 0.12),
+              color: tealAccent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: const Color(0xFF2DD4A8).withValues(alpha: 0.3),
+                color: tealAccent.withValues(alpha: 0.3),
                 width: 0.5,
               ),
             ),
@@ -4571,7 +4707,7 @@ class _TodayScreenState extends State<TodayScreen>
               style: AppFonts.compact(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF2DD4A8),
+                color: tealAccent,
               ),
             ),
           ),
@@ -4587,10 +4723,13 @@ class _TodayScreenState extends State<TodayScreen>
         : 'Rayees';
     final now = DateTime.now();
 
+    final isDark = widget.theme.isDark;
+    final headerGold = isDark ? const Color(0xFFE8B84B) : widget.theme.gold;
+
     return Container(
       width: double.infinity,
-      color: widget.theme.bg,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+      color: isDark ? Colors.transparent : widget.theme.bg,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
       child: SafeArea(
         bottom: false,
         child: Row(
@@ -4612,13 +4751,15 @@ class _TodayScreenState extends State<TodayScreen>
                   ),
                   const SizedBox(height: 2),
                   ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Color(0xFFD4A843), Color(0xFFF5D78E)],
+                    shaderCallback: (bounds) => LinearGradient(
+                      colors: isDark
+                          ? const [Color(0xFFD4A843), Color(0xFFF5D78E)]
+                          : const [Color(0xFF8C6208), Color(0xFFB8860B)],
                     ).createShader(bounds),
                     child: Text(
                       displayUserName,
                       style: AppFonts.display(
-                        fontSize: 24,
+                        fontSize: 25,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5,
                         color: Colors.white,
@@ -4648,26 +4789,30 @@ class _TodayScreenState extends State<TodayScreen>
                 GestureDetector(
                   onTap: _showPrayerSettingsSheet,
                   child: Container(
-                    width: 44,
-                    height: 44,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
+                      color: isDark
+                          ? headerGold.withValues(alpha: 0.10)
+                          : Colors.white,
                       border: Border.all(
-                        color: const Color(0x40E8B84B),
+                        color: headerGold.withValues(alpha: isDark ? 0.35 : 0.28),
                         width: 1.0,
                       ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          const Color(0xFFE8B84B).withValues(alpha: 0.1),
-                          Colors.white.withValues(alpha: 0.02),
-                        ],
-                      ),
+                      boxShadow: isDark
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.settings_outlined,
-                      color: Color(0xFFE8B84B),
+                      color: headerGold,
                       size: 18,
                     ),
                   ),
@@ -4676,26 +4821,30 @@ class _TodayScreenState extends State<TodayScreen>
                 GestureDetector(
                   onTap: () => themeNotifier.toggle(),
                   child: Container(
-                    width: 44,
-                    height: 44,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
+                      color: isDark
+                          ? headerGold.withValues(alpha: 0.10)
+                          : Colors.white,
                       border: Border.all(
-                        color: const Color(0x40E8B84B),
+                        color: headerGold.withValues(alpha: isDark ? 0.35 : 0.28),
                         width: 1.0,
                       ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          const Color(0xFFE8B84B).withValues(alpha: 0.1),
-                          Colors.white.withValues(alpha: 0.02),
-                        ],
-                      ),
+                      boxShadow: isDark
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                     ),
                     child: Icon(
                       themeNotifier.isDark ? Icons.nights_stay : Icons.wb_sunny,
-                      color: const Color(0xFFE8B84B),
+                      color: headerGold,
                       size: 18,
                     ),
                   ),
@@ -4906,6 +5055,10 @@ class _TodayScreenState extends State<TodayScreen>
                           waterProgress,
                         ),
                       ),
+                      const SizedBox(height: 16),
+
+                      // 4b. 1 Primary Focus & Execution Proof Lock
+                      _wrapWithStaggered(3, _buildPrimaryFocusCard()),
                       const SizedBox(height: 16),
 
                       // 5. Imam Al-Ghazali 6-Step Self-Accountability (Muhasabah & Nafs Audit)
@@ -5256,6 +5409,476 @@ class _TodayScreenState extends State<TodayScreen>
     );
   }
 
+  Future<void> _loadPrimaryFocus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final todayStr = dayKey(DateTime.now());
+    if (!mounted) return;
+    setState(() {
+      _primaryFocusTitle = prefs.getString('primary_focus_title') ?? '';
+      _primaryFocusLocked = prefs.getBool('primary_focus_locked') ?? false;
+      _workedOnFocusToday =
+          prefs.getBool('primary_focus_prep_$todayStr') ?? false;
+      _proofDeliveredToday =
+          prefs.getBool('primary_focus_proof_$todayStr') ?? false;
+      _totalProofsCompleted = prefs.getInt('primary_focus_total_proofs') ?? 0;
+    });
+  }
+
+  Future<void> _toggleWorkedOnFocus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final todayStr = dayKey(DateTime.now());
+    final next = !_workedOnFocusToday;
+    HapticService.selection();
+    SoundManager.playTapClick();
+    setState(() => _workedOnFocusToday = next);
+    await prefs.setBool('primary_focus_prep_$todayStr', next);
+  }
+
+  Future<void> _toggleProofDelivered() async {
+    final prefs = await SharedPreferences.getInstance();
+    final todayStr = dayKey(DateTime.now());
+    final next = !_proofDeliveredToday;
+    final newTotal = next
+        ? _totalProofsCompleted + 1
+        : (_totalProofsCompleted > 0 ? _totalProofsCompleted - 1 : 0);
+    HapticService.tapFeedback();
+    if (next) {
+      SoundManager.playComplete();
+    } else {
+      SoundManager.playTapClick();
+    }
+    setState(() {
+      _proofDeliveredToday = next;
+      if (next) _workedOnFocusToday = true;
+      _totalProofsCompleted = newTotal;
+    });
+    await prefs.setBool('primary_focus_proof_$todayStr', next);
+    if (next) {
+      await prefs.setBool('primary_focus_prep_$todayStr', true);
+    }
+    await prefs.setInt('primary_focus_total_proofs', newTotal);
+  }
+
+  Future<void> _toggleFocusLock() async {
+    if (_primaryFocusLocked) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: widget.theme.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Text(
+            'Finish Before Switching?',
+            style: AppFonts.display(
+              color: widget.theme.text1,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          content: Text(
+            'Did you complete a verifiable milestone on your current focus, or are you switching early?',
+            style: AppFonts.text(
+              color: widget.theme.text2,
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                'Stay Locked',
+                style: AppFonts.text(
+                  color: widget.theme.teal,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: widget.theme.gold,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                'Unlock / Finish',
+                style: AppFonts.text(
+                  color: widget.theme.isDark ? Colors.black : Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final next = !_primaryFocusLocked;
+    HapticService.selection();
+    setState(() => _primaryFocusLocked = next);
+    await prefs.setBool('primary_focus_locked', next);
+  }
+
+  Future<void> _editPrimaryFocus() async {
+    if (_primaryFocusLocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Focus is locked — finish your milestone before switching.',
+          ),
+          backgroundColor: widget.theme.gold,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final ctrl = TextEditingController(text: _primaryFocusTitle);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: widget.theme.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          'Set 1 Primary Focus',
+          style: AppFonts.display(
+            color: widget.theme.text1,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Choose one main objective to finish before starting anything else.',
+              style: AppFonts.text(color: widget.theme.text3, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              maxLength: 80,
+              style: AppFonts.text(color: widget.theme.text1, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'e.g. Complete & test one core deliverable',
+                hintStyle: AppFonts.text(color: widget.theme.text4, fontSize: 13),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: AppFonts.text(color: widget.theme.text3)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: widget.theme.teal,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(
+              'Save & Lock',
+              style: AppFonts.text(
+                color: widget.theme.isDark ? Colors.black : Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (saved == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _primaryFocusTitle = saved;
+      if (saved.isNotEmpty) _primaryFocusLocked = true;
+    });
+    await prefs.setString('primary_focus_title', saved);
+    if (saved.isNotEmpty) {
+      await prefs.setBool('primary_focus_locked', true);
+    }
+  }
+
+  Widget _buildPrimaryFocusCard() {
+    final isDark = widget.theme.isDark;
+    final goldAccent = isDark ? const Color(0xFFE8B84B) : widget.theme.gold;
+    final tealAccent = isDark ? const Color(0xFF2DD4A8) : widget.theme.teal;
+    final hasFocus = _primaryFocusTitle.trim().isNotEmpty;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF18181C) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _proofDeliveredToday
+              ? tealAccent.withValues(alpha: 0.45)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.06)),
+          width: _proofDeliveredToday ? 1.0 : 0.6,
+        ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF3C321E).withValues(alpha: 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: goldAccent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.center_focus_strong_rounded,
+                      color: goldAccent,
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '1 PRIMARY FOCUS',
+                    style: AppFonts.compact(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: widget.theme.text3,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tealAccent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '$_totalProofsCompleted Proofs',
+                      style: AppFonts.compact(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: tealAccent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: _toggleFocusLock,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: (_primaryFocusLocked ? goldAccent : widget.theme.text3)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        _primaryFocusLocked
+                            ? Icons.lock_rounded
+                            : Icons.lock_open_rounded,
+                        size: 14,
+                        color: _primaryFocusLocked
+                            ? goldAccent
+                            : widget.theme.text3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: _editPrimaryFocus,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.03)
+                    : Colors.black.withValues(alpha: 0.025),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: goldAccent.withValues(alpha: 0.22),
+                  width: 0.6,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      hasFocus
+                          ? _primaryFocusTitle
+                          : 'Tap to set your 1 primary objective',
+                      style: AppFonts.display(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: hasFocus
+                            ? widget.theme.text1
+                            : widget.theme.text3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    _primaryFocusLocked ? Icons.shield_outlined : Icons.edit_outlined,
+                    size: 16,
+                    color: widget.theme.text3,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: _toggleWorkedOnFocus,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _workedOnFocusToday
+                          ? goldAccent.withValues(alpha: 0.14)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.04)
+                              : Colors.black.withValues(alpha: 0.03)),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _workedOnFocusToday
+                            ? goldAccent.withValues(alpha: 0.6)
+                            : widget.theme.border,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _workedOnFocusToday
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked,
+                          size: 15,
+                          color: _workedOnFocusToday
+                              ? goldAccent
+                              : widget.theme.text3,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Worked Today',
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.compact(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _workedOnFocusToday
+                                  ? goldAccent
+                                  : widget.theme.text2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: _toggleProofDelivered,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _proofDeliveredToday
+                          ? tealAccent.withValues(alpha: 0.16)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.04)
+                              : Colors.black.withValues(alpha: 0.03)),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _proofDeliveredToday
+                            ? tealAccent.withValues(alpha: 0.7)
+                            : widget.theme.border,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _proofDeliveredToday
+                              ? Icons.verified_rounded
+                              : Icons.verified_outlined,
+                          size: 15,
+                          color: _proofDeliveredToday
+                              ? tealAccent
+                              : widget.theme.text3,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Delivered Proof',
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.compact(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _proofDeliveredToday
+                                  ? tealAccent
+                                  : widget.theme.text2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildScoreCard(
     int todayScore,
     double prayerProgress,
@@ -5313,17 +5936,35 @@ class _TodayScreenState extends State<TodayScreen>
           ),
           const SizedBox(width: 12),
           SizedBox(
-            width: 56,
-            height: 56,
+            width: 58,
+            height: 58,
             child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: hasStarted ? (displayScore / 100).clamp(0.10, 1.0) : 0.10),
+              tween: Tween<double>(
+                end: hasStarted ? (displayScore / 100).clamp(0.03, 1.0) : 0.0,
+              ),
               duration: const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
               builder: (context, arcProgress, child) {
+                final accentColor = widget.theme.isDark
+                    ? const Color(0xFFD4A843)
+                    : widget.theme.gold;
                 return CustomPaint(
                   painter: _ScoreArcPainter(
                     progress: arcProgress,
-                    color: const Color(0xFFD4A843),
+                    color: accentColor,
+                    trackColor: widget.theme.isDark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.black.withValues(alpha: 0.08),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$displayScore%',
+                      style: AppFonts.compact(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: hasStarted ? accentColor : widget.theme.text3,
+                      ),
+                    ),
                   ),
                 );
               },
@@ -5367,10 +6008,16 @@ class _TodayScreenState extends State<TodayScreen>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8B84B).withValues(alpha: 0.12),
+                    color: (widget.theme.isDark
+                            ? const Color(0xFFE8B84B)
+                            : widget.theme.gold)
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: const Color(0xFFE8B84B).withValues(alpha: 0.3),
+                      color: (widget.theme.isDark
+                              ? const Color(0xFFE8B84B)
+                              : widget.theme.gold)
+                          .withValues(alpha: 0.3),
                       width: 0.5,
                     ),
                   ),
@@ -5379,7 +6026,9 @@ class _TodayScreenState extends State<TodayScreen>
                     style: AppFonts.compact(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFFE8B84B),
+                      color: widget.theme.isDark
+                          ? const Color(0xFFE8B84B)
+                          : widget.theme.gold,
                     ),
                   ),
                 ),
@@ -5549,10 +6198,10 @@ class _TodayScreenState extends State<TodayScreen>
   }
 
   Widget _buildTasksList() {
-    const goldColor = Color(0xFFD4A843);
+    final isDark = widget.theme.isDark;
+    final goldColor = isDark ? const Color(0xFFD4A843) : widget.theme.gold;
     final totalTasks = _visibleTasks.length;
     final doneTasks = _visibleTaskDone;
-    final isDark = widget.theme.isDark;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -5566,6 +6215,15 @@ class _TodayScreenState extends State<TodayScreen>
               : Colors.black.withValues(alpha: 0.06),
           width: 0.5,
         ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF3C321E).withValues(alpha: 0.05),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5582,7 +6240,7 @@ class _TodayScreenState extends State<TodayScreen>
                       color: goldColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.task_alt_rounded,
                       color: goldColor,
                       size: 16,
@@ -5630,9 +6288,9 @@ class _TodayScreenState extends State<TodayScreen>
                         color: goldColor,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.add,
-                        color: Colors.black,
+                        color: isDark ? Colors.black : Colors.white,
                         size: 16,
                       ),
                     ),
@@ -5662,7 +6320,7 @@ class _TodayScreenState extends State<TodayScreen>
                 ),
                 child: Column(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.add_task_rounded,
                       color: goldColor,
                       size: 32,
@@ -5813,42 +6471,51 @@ class _MetricRingPainter extends CustomPainter {
 class _ScoreArcPainter extends CustomPainter {
   final double progress;
   final Color color;
+  final Color trackColor;
   _ScoreArcPainter({
     required this.progress,
     required this.color,
-  }); // Fix 6: Remove const from _GlassPainter
+    required this.trackColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white10
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      math.pi,
-      math.pi,
-      false,
-      paint,
+    const strokeWidth = 5.5;
+    final rect = Rect.fromLTWH(
+      strokeWidth / 2,
+      strokeWidth / 2,
+      size.width - strokeWidth,
+      size.height - strokeWidth,
     );
 
-    final progressPaint = Paint()
-      ..color = color
+    final trackPaint = Paint()
+      ..color = trackColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      math.pi,
-      math.pi * progress,
-      false,
-      progressPaint,
-    );
+    canvas.drawArc(rect, 0, math.pi * 2, false, trackPaint);
+
+    if (progress > 0) {
+      final progressPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        math.pi * 2 * progress.clamp(0.0, 1.0),
+        false,
+        progressPaint,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _ScoreArcPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.trackColor != trackColor;
 }
 
 class _GlassPainter extends CustomPainter {
@@ -6078,6 +6745,183 @@ class GoalsScreen extends StatefulWidget {
 
 class _GoalsScreenState extends State<GoalsScreen> {
   int? _markedIndex;
+  static const List<String> _weeklyOutcomeQuestions = [
+    'Moved primary focus to a verifiable milestone',
+    'Solved a hard problem without stalling',
+    'Tested & documented what I built',
+    'Avoided switching to an unrelated distraction',
+    'Produced an external result (not just prep)',
+  ];
+  List<bool> _weeklyChecks = List<bool>.filled(5, false);
+
+  String get _currentWeekKey {
+    final now = DateTime.now();
+    final monday = now.subtract(Duration(days: now.weekday - 1));
+    return dayKey(monday);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWeeklyScorecard();
+  }
+
+  Future<void> _loadWeeklyScorecard() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('weekly_scorecard_$_currentWeekKey');
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = (jsonDecode(raw) as List).map((e) => e == true).toList();
+        if (decoded.length == _weeklyOutcomeQuestions.length && mounted) {
+          setState(() => _weeklyChecks = decoded);
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _toggleWeeklyCheck(int index) async {
+    HapticService.selection();
+    SoundManager.playTapClick();
+    final updated = List<bool>.from(_weeklyChecks);
+    updated[index] = !updated[index];
+    setState(() => _weeklyChecks = updated);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'weekly_scorecard_$_currentWeekKey',
+      jsonEncode(updated),
+    );
+  }
+
+  Widget _buildWeeklyOutcomeScorecard(ThemeColors theme) {
+    final doneCount = _weeklyChecks.where((c) => c).length;
+    final totalCount = _weeklyOutcomeQuestions.length;
+    final isSunday = DateTime.now().weekday == DateTime.sunday;
+    final accent = theme.isDark ? const Color(0xFF2DD4A8) : theme.teal;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: theme.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: accent.withValues(alpha: isSunday ? 0.55 : 0.25),
+          width: isSunday ? 1.2 : 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.isDark
+                ? Colors.black.withValues(alpha: 0.22)
+                : const Color(0xFF3C321E).withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.fact_check_rounded, size: 17, color: accent),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        isSunday
+                            ? 'SUNDAY OUTCOME REVIEW'
+                            : 'WEEKLY OUTCOME SCORECARD',
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.compact(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$doneCount / $totalCount',
+                  style: AppFonts.compact(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Measure completed proof, not hours spent preparing.',
+            style: AppFonts.text(
+              fontSize: 12,
+              color: theme.text3,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...List.generate(totalCount, (idx) {
+            final checked = _weeklyChecks[idx];
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _toggleWeeklyCheck(idx),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: checked ? accent : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: checked ? accent : theme.border,
+                          width: 1.4,
+                        ),
+                      ),
+                      child: checked
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 13,
+                              color: theme.isDark ? Colors.black : Colors.white,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _weeklyOutcomeQuestions[idx],
+                        style: AppFonts.text(
+                          fontSize: 12.5,
+                          fontWeight: checked ? FontWeight.w600 : FontWeight.w400,
+                          color: checked ? theme.text1 : theme.text2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
 
   void _markToday(int taskIndex) {
     HapticFeedback.lightImpact();
@@ -6113,8 +6957,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
         return const Color(0xFFFF6D00);
       case 'Productive Phone':
         return const Color(0xFFD50000);
+      case 'All 6 Prayers':
       case 'All 7 Prayers':
-        return const Color(0xFFFFD600);
+        return const Color(0xFFD4A843);
       default:
         return kTeal;
     }
@@ -6155,9 +7000,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
       _taskGoal(
         TodayTask(
           Icons.mosque,
-          'All 7 Prayers',
+          'All 6 Prayers',
           'Tahajjud to Isha every day',
-        ), // No color in TodayTask
+        ),
         -1,
       ),
     );
@@ -6179,74 +7024,100 @@ class _GoalsScreenState extends State<GoalsScreen> {
           children: [
             Text(
               'Goals',
-              style: TextStyle(
-                fontSize: 32, // Use Syne
+              style: AppFonts.display(
+                fontSize: 30,
                 fontWeight: FontWeight.w800,
                 color: theme.text1,
-                letterSpacing: 0.5,
+                letterSpacing: -0.5,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               'Your Today tasks are your goals',
               style: AppFonts.text(
-                // Use DM Sans
-                fontSize: 14,
+                fontSize: 13.5,
                 color: theme.text3,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
             // Motivational banner
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
-                horizontal: 20,
+                horizontal: 18,
                 vertical: 16,
-              ), // Use cGold and cEmerald
+              ),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    // Use cGold and cEmerald
-                    const Color(0xFFFF6D00).withValues(alpha: 0.8),
-                    const Color(0xFFFFD600).withValues(alpha: 0.8),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                color: theme.isDark ? const Color(0xFF1A1B24) : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: theme.gold.withValues(alpha: 0.35),
+                  width: 1,
                 ),
-                borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    // Use cGold
-                    color: const Color(0xFFFF6D00).withValues(alpha: 0.3),
-                    blurRadius: 12,
+                    color: theme.isDark
+                        ? Colors.black.withValues(alpha: 0.25)
+                        : const Color(0xFF3C321E).withValues(alpha: 0.05),
+                    blurRadius: 14,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.bolt, size: 24, color: Colors.amber),
-                  const SizedBox(width: 12),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: theme.gold.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 22,
+                      color: theme.gold,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Text(
-                      maxStreak > 0
-                          ? '$maxStreak day streak - Keep it going!'
-                          : '0 day streak - Start today!',
-                      style: AppFonts.display(
-                        // Use Syne
-                        color: theme.text1,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          maxStreak > 0
+                              ? '$maxStreak day streak — Keep it going!'
+                              : 'Start your streak today',
+                          style: AppFonts.display(
+                            color: theme.text1,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          maxStreak > 0
+                              ? '$activeGoals of $totalGoals goals active this month'
+                              : 'Complete any daily task or all 6 prayers to build momentum',
+                          style: AppFonts.text(
+                            color: theme.text3,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+
+            _buildWeeklyOutcomeScorecard(theme),
+            const SizedBox(height: 20),
 
             ...goalCards,
 
@@ -6281,13 +7152,15 @@ class _GoalsScreenState extends State<GoalsScreen> {
         ? calcPrayerStreak(widget.history)
         : calcStreak(widget.history, taskIndex);
     final progress = (streak / 30).clamp(0.0, 1.0);
+    final todayRecord = recordFor(widget.history, DateTime.now());
     final isDone =
         _markedIndex == taskIndex ||
         (taskIndex == -1
-            ? (recordFor(widget.history, DateTime.now()).prayerDone == 7)
+            ? (todayRecord.prayerDone >= kPrayerNames.length)
             : taskIndex >= 0 &&
                   taskIndex < kTodayTasks.length &&
-                  recordFor(widget.history, DateTime.now()).tasks[taskIndex]);
+                  taskIndex < todayRecord.tasks.length &&
+                  todayRecord.tasks[taskIndex]);
     // The task.color is not used in the new TodayTask definition.
     final goalColor = _getGoalColor(task.title);
 
@@ -6301,8 +7174,10 @@ class _GoalsScreenState extends State<GoalsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 8,
+            color: theme.isDark
+                ? Colors.black.withValues(alpha: 0.2)
+                : const Color(0xFF3C321E).withValues(alpha: 0.05),
+            blurRadius: theme.isDark ? 8 : 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -6381,8 +7256,9 @@ class _GoalsScreenState extends State<GoalsScreen> {
                           child: Container(
                             height: 8,
                             decoration: BoxDecoration(
-                              // Use cCardBorder
-                              color: Colors.white.withValues(alpha: 0.05),
+                              color: theme.isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.07),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: FractionallySizedBox(
@@ -8521,7 +9397,14 @@ Map<String, TimeOfDay> calculateDailyPrayerTimes(
   }
 
   final fajrTime = p.fajr;
-  final tahajjudTime = fajrTime.subtract(const Duration(hours: 2));
+  // Last third of the night (Maghrib -> next Fajr)
+  final nextFajr = fajrTime.isAfter(p.maghrib)
+      ? fajrTime
+      : fajrTime.add(const Duration(days: 1));
+  final nightMinutes = nextFajr.difference(p.maghrib).inMinutes;
+  final tahajjudTime = fajrTime.subtract(
+    Duration(minutes: (nightMinutes / 3).round()),
+  );
 
   return {
     'Tahajjud': toTimeOfDay(tahajjudTime),
@@ -8539,7 +9422,7 @@ Future<void> updatePrayerTimesForLocation() async {
     final lat = prefs.getDouble('prayer_latitude') ?? 28.6139;
     final lon = prefs.getDouble('prayer_longitude') ?? 77.2090;
     final method = prefs.getString('prayer_calc_method') ?? 'Karachi';
-    final madhab = prefs.getString('prayer_madhab') ?? 'Hanafi';
+    final madhab = prefs.getString('prayer_madhab') ?? 'Shafi';
 
     final now = DateTime.now();
     final newTimes = calculateDailyPrayerTimes(
@@ -8557,51 +9440,89 @@ Future<void> updatePrayerTimesForLocation() async {
   }
 }
 
-Future<void> detectLocationByIp() async {
+Future<bool> detectLocationByIp({bool force = false}) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.containsKey('prayer_latitude')) return;
+    if (!force && prefs.containsKey('prayer_latitude')) return false;
 
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
-    final request = await client.getUrl(Uri.parse('http://ip-api.com/json'));
-    final response = await request.close();
-    if (response.statusCode == 200) {
-      final responseBody = await response.transform(utf8.decoder).join();
-      final data = jsonDecode(responseBody) as Map<String, dynamic>;
-      if (data['status'] == 'success') {
-        final lat = data['lat'] as double?;
-        final lon = data['lon'] as double?;
-        final city = data['city'] as String?;
-        final country = data['country'] as String?;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
 
-        if (lat != null && lon != null) {
-          await prefs.setDouble('prayer_latitude', lat);
-          await prefs.setDouble('prayer_longitude', lon);
-          await prefs.setString(
-            'prayer_location_name',
-            '${city ?? ""}, ${country ?? ""}',
-          );
-
-          String defaultMethod = 'MuslimWorldLeague';
-          String defaultMadhab = 'Shafi';
-          final timezone = data['timezone'] as String?;
-          if (timezone != null &&
-              (timezone.contains('Asia/Kolkata') ||
-                  timezone.contains('Asia/Karachi') ||
-                  timezone.contains('Asia/Dhaka'))) {
-            defaultMethod = 'Karachi';
-            defaultMadhab = 'Hanafi';
-          }
-          await prefs.setString('prayer_calc_method', defaultMethod);
-          await prefs.setString('prayer_madhab', defaultMadhab);
-
-          await updatePrayerTimesForLocation();
+    Future<Map<String, dynamic>?> fetchJson(String url) async {
+      try {
+        final request = await client.getUrl(Uri.parse(url));
+        request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+        final response = await request.close();
+        if (response.statusCode == 200) {
+          final body = await response.transform(utf8.decoder).join();
+          return jsonDecode(body) as Map<String, dynamic>;
         }
+      } catch (_) {}
+      return null;
+    }
+
+    double? lat;
+    double? lon;
+    String city = '';
+    String country = '';
+    String? timezone;
+
+    // 1. Primary HTTPS endpoint: ipwho.is
+    final d1 = await fetchJson('https://ipwho.is/');
+    if (d1 != null && d1['success'] == true) {
+      lat = (d1['latitude'] as num?)?.toDouble();
+      lon = (d1['longitude'] as num?)?.toDouble();
+      city = (d1['city'] as String?) ?? '';
+      country = (d1['country'] as String?) ?? '';
+      final tz = d1['timezone'];
+      if (tz is Map) {
+        timezone = tz['id'] as String?;
       }
+    }
+
+    // 2. Fallback HTTPS endpoint: ipapi.co
+    if (lat == null || lon == null) {
+      final d2 = await fetchJson('https://ipapi.co/json/');
+      if (d2 != null && d2['error'] != true) {
+        lat = (d2['latitude'] as num?)?.toDouble();
+        lon = (d2['longitude'] as num?)?.toDouble();
+        city = (d2['city'] as String?) ?? '';
+        country = (d2['country_name'] as String?) ?? '';
+        timezone = d2['timezone'] as String?;
+      }
+    }
+
+    client.close();
+
+    if (lat != null && lon != null) {
+      await prefs.setDouble('prayer_latitude', lat);
+      await prefs.setDouble('prayer_longitude', lon);
+      final locLabel = [city, country].where((s) => s.trim().isNotEmpty).join(', ');
+      await prefs.setString(
+        'prayer_location_name',
+        locLabel.isNotEmpty ? locLabel : '${lat.toStringAsFixed(2)}, ${lon.toStringAsFixed(2)}',
+      );
+
+      if (!prefs.containsKey('prayer_calc_method')) {
+        String defaultMethod = 'MuslimWorldLeague';
+        if (timezone != null &&
+            (timezone.contains('Asia/Kolkata') ||
+                timezone.contains('Asia/Karachi') ||
+                timezone.contains('Asia/Dhaka'))) {
+          defaultMethod = 'Karachi';
+        }
+        await prefs.setString('prayer_calc_method', defaultMethod);
+      }
+      if (!prefs.containsKey('prayer_madhab')) {
+        await prefs.setString('prayer_madhab', 'Shafi');
+      }
+
+      await updatePrayerTimesForLocation();
+      return true;
     }
   } catch (e) {
     debugPrint('IP Location detection failed: $e');
   }
+  return false;
 }
 
 int calcStreak(Map<String, DayRecord> history, int taskIndex) {
@@ -21291,19 +22212,41 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     });
   }
 
+  static const List<Map<String, dynamic>> _presetCities = [
+    {'name': 'Thiruvananthapuram, India', 'lat': 8.5241, 'lon': 76.9366},
+    {'name': 'Kochi, India', 'lat': 9.9312, 'lon': 76.2673},
+    {'name': 'Kozhikode, India', 'lat': 11.2588, 'lon': 75.7804},
+    {'name': 'Bengaluru, India', 'lat': 12.9716, 'lon': 77.5946},
+    {'name': 'Chennai, India', 'lat': 13.0827, 'lon': 80.2707},
+    {'name': 'Hyderabad, India', 'lat': 17.3850, 'lon': 78.4867},
+    {'name': 'Mumbai, India', 'lat': 19.0760, 'lon': 72.8777},
+    {'name': 'Delhi, India', 'lat': 28.6139, 'lon': 77.2090},
+    {'name': 'Makkah, Saudi Arabia', 'lat': 21.3891, 'lon': 39.8579},
+    {'name': 'Madinah, Saudi Arabia', 'lat': 24.5247, 'lon': 39.5692},
+    {'name': 'Dubai, UAE', 'lat': 25.2048, 'lon': 55.2708},
+    {'name': 'Riyadh, Saudi Arabia', 'lat': 24.7136, 'lon': 46.6753},
+    {'name': 'Singapore', 'lat': 1.3521, 'lon': 103.8198},
+    {'name': 'Kuala Lumpur, Malaysia', 'lat': 3.1390, 'lon': 101.6869},
+    {'name': 'London, UK', 'lat': 51.5074, 'lon': -0.1278},
+    {'name': 'New York, USA', 'lat': 40.7128, 'lon': -74.0060},
+  ];
+
   Future<void> _detectLocation() async {
     setState(() => _detecting = true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('prayer_latitude');
-    await detectLocationByIp();
+    final ok = await detectLocationByIp(force: true);
     await _loadCurrentSettings();
-    setState(() => _detecting = false);
-
     if (mounted) {
+      setState(() => _detecting = false);
+      widget.onSaved();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Detected location: $_locationName'),
-          backgroundColor: widget.theme.teal,
+          content: Text(
+            ok
+                ? 'Detected location: $_locationName'
+                : 'Auto-detect failed. Select a city or enter coordinates below.',
+          ),
+          backgroundColor: ok ? widget.theme.teal : Colors.orangeAccent,
+          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -21890,6 +22833,94 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+
+            // Quick City Select
+            Text(
+              'Select City (or edit coordinates)',
+              style: AppFonts.text(
+                color: theme.text2,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.black.withValues(alpha: 0.025),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: theme.border, width: 0.5),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  hint: Text(
+                    'Choose a preset city...',
+                    style: AppFonts.text(color: theme.text3, fontSize: 13),
+                  ),
+                  value: _presetCities.any((c) => c['name'] == _locationName)
+                      ? _locationName
+                      : null,
+                  dropdownColor: theme.bg,
+                  style: AppFonts.text(color: theme.text1, fontSize: 13),
+                  items: _presetCities
+                      .map(
+                        (c) => DropdownMenuItem<String>(
+                          value: c['name'] as String,
+                          child: Text(c['name'] as String),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      final city = _presetCities.firstWhere((c) => c['name'] == val);
+                      setState(() {
+                        _locationName = val;
+                        _latController.text = (city['lat'] as double).toString();
+                        _lonController.text = (city['lon'] as double).toString();
+                      });
+                    }
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _latController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    style: AppFonts.text(color: theme.text1, fontSize: 12.5),
+                    decoration: InputDecoration(
+                      labelText: 'Latitude',
+                      labelStyle: AppFonts.text(color: theme.text3, fontSize: 11),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _lonController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    style: AppFonts.text(color: theme.text1, fontSize: 12.5),
+                    decoration: InputDecoration(
+                      labelText: 'Longitude',
+                      labelStyle: AppFonts.text(color: theme.text3, fontSize: 11),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 14),
 
             // Calculation Method Dropdown (Directly visible)
@@ -21954,6 +22985,89 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   },
                 ),
               ),
+            ),
+            const SizedBox(height: 14),
+
+            // Asr Madhab Selector
+            Text(
+              'Asr Juristic Method (Madhab)',
+              style: AppFonts.text(
+                color: theme.text2,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedMadhab = 'Shafi'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _selectedMadhab == 'Shafi'
+                            ? theme.teal.withValues(alpha: 0.16)
+                            : (theme.isDark
+                                ? Colors.white.withValues(alpha: 0.04)
+                                : Colors.black.withValues(alpha: 0.025)),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _selectedMadhab == 'Shafi'
+                              ? theme.teal
+                              : theme.border,
+                          width: _selectedMadhab == 'Shafi' ? 1.2 : 0.5,
+                        ),
+                      ),
+                      child: Text(
+                        'Shafi / Standard',
+                        style: AppFonts.text(
+                          color: _selectedMadhab == 'Shafi'
+                              ? theme.teal
+                              : theme.text2,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedMadhab = 'Hanafi'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _selectedMadhab == 'Hanafi'
+                            ? theme.teal.withValues(alpha: 0.16)
+                            : (theme.isDark
+                                ? Colors.white.withValues(alpha: 0.04)
+                                : Colors.black.withValues(alpha: 0.025)),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _selectedMadhab == 'Hanafi'
+                              ? theme.teal
+                              : theme.border,
+                          width: _selectedMadhab == 'Hanafi' ? 1.2 : 0.5,
+                        ),
+                      ),
+                      child: Text(
+                        'Hanafi',
+                        style: AppFonts.text(
+                          color: _selectedMadhab == 'Hanafi'
+                              ? theme.teal
+                              : theme.text2,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
 
