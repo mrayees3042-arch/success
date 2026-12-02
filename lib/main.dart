@@ -2005,6 +2005,7 @@ class _TodayScreenState extends State<TodayScreen>
   bool _workedOnFocusToday = false;
   bool _proofDeliveredToday = false;
   int _totalProofsCompleted = 0;
+  List<int> _focus30DayHistory = List<int>.filled(30, 0);
   String _fastStatus = 'none';
   String _fastType = 'Sunnah Fast';
   String _fastStartTime = '';
@@ -5414,7 +5415,16 @@ class _TodayScreenState extends State<TodayScreen>
 
   Future<void> _loadPrimaryFocus() async {
     final prefs = await SharedPreferences.getInstance();
-    final todayStr = dayKey(DateTime.now());
+    final now = DateTime.now();
+    final todayStr = dayKey(now);
+    final history = List<int>.filled(30, 0);
+    for (int i = 0; i < 30; i++) {
+      final d = now.subtract(Duration(days: 29 - i));
+      final k = dayKey(d);
+      final proof = prefs.getBool('primary_focus_proof_$k') ?? false;
+      final prep = prefs.getBool('primary_focus_prep_$k') ?? false;
+      history[i] = proof ? 2 : (prep ? 1 : 0);
+    }
     if (!mounted) return;
     setState(() {
       _primaryFocusTitle = prefs.getString('primary_focus_title') ?? '';
@@ -5424,6 +5434,7 @@ class _TodayScreenState extends State<TodayScreen>
       _proofDeliveredToday =
           prefs.getBool('primary_focus_proof_$todayStr') ?? false;
       _totalProofsCompleted = prefs.getInt('primary_focus_total_proofs') ?? 0;
+      _focus30DayHistory = history;
     });
   }
 
@@ -5433,7 +5444,12 @@ class _TodayScreenState extends State<TodayScreen>
     final next = !_workedOnFocusToday;
     HapticService.selection();
     SoundManager.playTapClick();
-    setState(() => _workedOnFocusToday = next);
+    setState(() {
+      _workedOnFocusToday = next;
+      if (_focus30DayHistory.length == 30) {
+        _focus30DayHistory[29] = _proofDeliveredToday ? 2 : (next ? 1 : 0);
+      }
+    });
     await prefs.setBool('primary_focus_prep_$todayStr', next);
   }
 
@@ -5454,6 +5470,9 @@ class _TodayScreenState extends State<TodayScreen>
       _proofDeliveredToday = next;
       if (next) _workedOnFocusToday = true;
       _totalProofsCompleted = newTotal;
+      if (_focus30DayHistory.length == 30) {
+        _focus30DayHistory[29] = next ? 2 : (_workedOnFocusToday ? 1 : 0);
+      }
     });
     await prefs.setBool('primary_focus_proof_$todayStr', next);
     if (next) {
@@ -5616,23 +5635,61 @@ class _TodayScreenState extends State<TodayScreen>
 
   Widget _buildPrimaryFocusCard() {
     final isDark = widget.theme.isDark;
-    final goldAccent = isDark ? const Color(0xFFE8B84B) : widget.theme.gold;
-    final tealAccent = isDark ? const Color(0xFF2DD4A8) : widget.theme.teal;
+    final amberAccent = isDark ? const Color(0xFFF5B642) : const Color(0xFFD49218);
+    final tealAccent = isDark ? const Color(0xFF2DD4BF) : widget.theme.teal;
+    final cardBg = isDark ? const Color(0xFF1A212B) : Colors.white;
+    final innerBg = isDark ? const Color(0xFF11161D) : const Color(0xFFF7F5F0);
+    final cardBorder = isDark ? const Color(0xFF2F3A48) : const Color(0xFFDAD4C8);
+    final innerBorder = isDark ? const Color(0xFF3A4757) : const Color(0xFFCFC8B9);
+    final emptySquare = isDark ? const Color(0xFF252E3A) : const Color(0xFFE6E2D8);
     final hasFocus = _primaryFocusTitle.trim().isNotEmpty;
+
+    Widget buildHeatmapRow(int startIdx) {
+      return Row(
+        children: List.generate(15, (col) {
+          final idx = startIdx + col;
+          final state = idx < _focus30DayHistory.length ? _focus30DayHistory[idx] : 0;
+          final isToday = idx == 29;
+          final Color cellColor = state == 2
+              ? amberAccent
+              : state == 1
+                  ? tealAccent.withValues(alpha: 0.72)
+                  : emptySquare;
+          return Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: col == 14 ? 0 : 4),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: cellColor,
+                    borderRadius: BorderRadius.circular(4),
+                    border: isToday
+                        ? Border.all(
+                            color: isDark ? Colors.white70 : Colors.black54,
+                            width: 1.0,
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      );
+    }
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF18181C) : Colors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: _proofDeliveredToday
-              ? tealAccent.withValues(alpha: 0.45)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06)),
-          width: _proofDeliveredToday ? 1.0 : 0.6,
+              ? amberAccent.withValues(alpha: 0.6)
+              : cardBorder,
+          width: 1.0,
         ),
         boxShadow: isDark
             ? null
@@ -5655,12 +5712,12 @@ class _TodayScreenState extends State<TodayScreen>
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: goldAccent.withValues(alpha: 0.14),
+                      color: amberAccent.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       Icons.center_focus_strong_rounded,
-                      color: goldAccent,
+                      color: amberAccent,
                       size: 16,
                     ),
                   ),
@@ -5668,96 +5725,120 @@ class _TodayScreenState extends State<TodayScreen>
                   Text(
                     '1 PRIMARY FOCUS',
                     style: AppFonts.compact(
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 1.1,
-                      color: widget.theme.text3,
+                      letterSpacing: 1.2,
+                      color: widget.theme.text2,
                     ),
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tealAccent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '$_totalProofsCompleted Proofs',
-                      style: AppFonts.compact(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: tealAccent,
-                      ),
+              GestureDetector(
+                onTap: _toggleFocusLock,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (_primaryFocusLocked ? amberAccent : widget.theme.text3)
+                        .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: (_primaryFocusLocked ? amberAccent : widget.theme.border)
+                          .withValues(alpha: 0.5),
+                      width: 0.8,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: _toggleFocusLock,
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: (_primaryFocusLocked ? goldAccent : widget.theme.text3)
-                            .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _primaryFocusLocked ? 'LOCKED' : 'UNLOCKED',
+                        style: AppFonts.compact(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: _primaryFocusLocked
+                              ? amberAccent
+                              : widget.theme.text3,
+                        ),
                       ),
-                      child: Icon(
+                      const SizedBox(width: 4),
+                      Icon(
                         _primaryFocusLocked
                             ? Icons.lock_rounded
                             : Icons.lock_open_rounded,
-                        size: 14,
+                        size: 12,
                         color: _primaryFocusLocked
-                            ? goldAccent
+                            ? amberAccent
                             : widget.theme.text3,
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           GestureDetector(
             onTap: _editPrimaryFocus,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.03)
-                    : Colors.black.withValues(alpha: 0.025),
+                color: innerBg,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: goldAccent.withValues(alpha: 0.22),
-                  width: 0.6,
+                  color: innerBorder,
+                  width: 1.4,
                 ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      hasFocus
-                          ? _primaryFocusTitle
-                          : 'Tap to set your 1 primary objective',
-                      style: AppFonts.display(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: hasFocus
-                            ? widget.theme.text1
-                            : widget.theme.text3,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Main objective',
+                        style: AppFonts.compact(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: widget.theme.text3,
+                        ),
                       ),
+                      Icon(
+                        _primaryFocusLocked
+                            ? Icons.shield_outlined
+                            : Icons.edit_outlined,
+                        size: 15,
+                        color: widget.theme.text3,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    hasFocus
+                        ? _primaryFocusTitle
+                        : 'Tap to set your 1 primary objective',
+                    style: AppFonts.display(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                      color: hasFocus ? widget.theme.text1 : widget.theme.text3,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    _primaryFocusLocked ? Icons.shield_outlined : Icons.edit_outlined,
-                    size: 16,
-                    color: widget.theme.text3,
+                  const SizedBox(height: 8),
+                  Text(
+                    _primaryFocusLocked
+                        ? 'Finish before switching'
+                        : 'Tap to lock once set',
+                    style: AppFonts.compact(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: amberAccent,
+                    ),
                   ),
                 ],
               ),
@@ -5772,47 +5853,57 @@ class _TodayScreenState extends State<TodayScreen>
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 10,
+                      vertical: 12,
+                      horizontal: 12,
                     ),
                     decoration: BoxDecoration(
                       color: _workedOnFocusToday
-                          ? goldAccent.withValues(alpha: 0.14)
-                          : (isDark
-                              ? Colors.white.withValues(alpha: 0.04)
-                              : Colors.black.withValues(alpha: 0.03)),
-                      borderRadius: BorderRadius.circular(12),
+                          ? tealAccent.withValues(alpha: 0.14)
+                          : innerBg,
+                      borderRadius: BorderRadius.circular(13),
                       border: Border.all(
-                        color: _workedOnFocusToday
-                            ? goldAccent.withValues(alpha: 0.6)
-                            : widget.theme.border,
-                        width: 0.8,
+                        color: _workedOnFocusToday ? tealAccent : innerBorder,
+                        width: _workedOnFocusToday ? 1.4 : 1.0,
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          _workedOnFocusToday
-                              ? Icons.check_circle_rounded
-                              : Icons.radio_button_unchecked,
-                          size: 15,
-                          color: _workedOnFocusToday
-                              ? goldAccent
-                              : widget.theme.text3,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'Worked Today',
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.compact(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Icon(
+                              _workedOnFocusToday
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked,
+                              size: 16,
                               color: _workedOnFocusToday
-                                  ? goldAccent
-                                  : widget.theme.text2,
+                                  ? tealAccent
+                                  : widget.theme.text3,
                             ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Worked Today',
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.compact(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _workedOnFocusToday
+                                      ? tealAccent
+                                      : widget.theme.text1,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Time and effort put in',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.compact(
+                            fontSize: 10,
+                            color: widget.theme.text3,
                           ),
                         ),
                       ],
@@ -5827,47 +5918,62 @@ class _TodayScreenState extends State<TodayScreen>
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 10,
+                      vertical: 12,
+                      horizontal: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: _proofDeliveredToday
-                          ? tealAccent.withValues(alpha: 0.16)
-                          : (isDark
-                              ? Colors.white.withValues(alpha: 0.04)
-                              : Colors.black.withValues(alpha: 0.03)),
-                      borderRadius: BorderRadius.circular(12),
+                      color: _proofDeliveredToday ? amberAccent : innerBg,
+                      borderRadius: BorderRadius.circular(13),
                       border: Border.all(
-                        color: _proofDeliveredToday
-                            ? tealAccent.withValues(alpha: 0.7)
-                            : widget.theme.border,
-                        width: 0.8,
+                        color: amberAccent.withValues(
+                          alpha: _proofDeliveredToday ? 1.0 : 0.55,
+                        ),
+                        width: _proofDeliveredToday ? 1.4 : 1.0,
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          _proofDeliveredToday
-                              ? Icons.verified_rounded
-                              : Icons.verified_outlined,
-                          size: 15,
-                          color: _proofDeliveredToday
-                              ? tealAccent
-                              : widget.theme.text3,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'Delivered Proof',
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.compact(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Icon(
+                              _proofDeliveredToday
+                                  ? Icons.verified_rounded
+                                  : Icons.verified_outlined,
+                              size: 16,
                               color: _proofDeliveredToday
-                                  ? tealAccent
-                                  : widget.theme.text2,
+                                  ? const Color(0xFF141413)
+                                  : amberAccent,
                             ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Delivered Proof',
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.compact(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _proofDeliveredToday
+                                      ? const Color(0xFF141413)
+                                      : widget.theme.text1,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tested, sent or shipped',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.compact(
+                            fontSize: 10,
+                            fontWeight: _proofDeliveredToday
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: _proofDeliveredToday
+                                ? const Color(0xFF141413).withValues(alpha: 0.78)
+                                : widget.theme.text3,
                           ),
                         ),
                       ],
@@ -5876,6 +5982,74 @@ class _TodayScreenState extends State<TodayScreen>
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: innerBg,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: cardBorder, width: 0.8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '$_totalProofsCompleted Proofs',
+                      style: AppFonts.compact(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: amberAccent,
+                      ),
+                    ),
+                    Text(
+                      'Last 30 days',
+                      style: AppFonts.compact(
+                        fontSize: 10.5,
+                        color: widget.theme.text3,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                buildHeatmapRow(0),
+                const SizedBox(height: 4),
+                buildHeatmapRow(15),
+                const SizedBox(height: 8),
+                Text(
+                  'Counted days are included in your 30-Day PDF Report',
+                  style: AppFonts.compact(
+                    fontSize: 10,
+                    color: widget.theme.text3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: amberAccent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: amberAccent.withValues(alpha: 0.22),
+                width: 0.8,
+              ),
+            ),
+            child: Text(
+              'Planning is not progress. Mark proof only for results you can show.',
+              style: AppFonts.compact(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: widget.theme.text2,
+              ),
+            ),
           ),
         ],
       ),
@@ -7401,6 +7575,24 @@ class _HabitsScreenState extends State<HabitsScreen> {
   int _selectedWaterGlasses = 0;
   String _selectedFastStatus = 'none';
   final Map<String, bool> _selectedIslamicHabits = {};
+  String _focusTitle = '';
+  bool _focusWorked = false;
+  bool _focusProof = false;
+  int _focusTotalProofs = 0;
+  List<int> _focus30Day = List<int>.filled(30, 0);
+  int _ghazaliStepsDone = 0;
+  bool _habNoBadHabits = true;
+  bool _habNoFastFood = true;
+  bool _habNoFap = true;
+  List<bool> _weeklyOutcomes = List<bool>.filled(5, false);
+
+  static const _weeklyOutcomeLabels = [
+    'Shipped 1 real deliverable',
+    'Prayed all 5 daily prayers (5+ days)',
+    'Completed 3+ workouts',
+    'Zero impulsive spending',
+    'Completed daily Muhasabah (5+ days)',
+  ];
 
   static const _extraHabitNames = [
     "Quran 1 page",
@@ -7450,13 +7642,83 @@ class _HabitsScreenState extends State<HabitsScreen> {
       habits[name] = prefs.getBool('islamic_habit_${name}_$dateStr') ?? false;
     }
 
+    // 4. Load Primary Focus & 30-day heatmap
+    final focusTitle = prefs.getString('primary_focus_title') ?? '';
+    final focusWorked = prefs.getBool('primary_focus_prep_$dateStr') ?? false;
+    final focusProof = prefs.getBool('primary_focus_proof_$dateStr') ?? false;
+    final focusTotalProofs = prefs.getInt('primary_focus_total_proofs') ?? 0;
+    final now = DateTime.now();
+    final focus30Day = List<int>.filled(30, 0);
+    for (int i = 0; i < 30; i++) {
+      final d = now.subtract(Duration(days: 29 - i));
+      final k = dayKey(d);
+      final p = prefs.getBool('primary_focus_proof_$k') ?? false;
+      final w = prefs.getBool('primary_focus_prep_$k') ?? false;
+      focus30Day[i] = p ? 2 : (w ? 1 : 0);
+    }
+
+    // 5. Load Ghazali Muhasabah Audit steps
+    final ghazaliSteps = prefs.getInt('ghazali_completed_steps_$dateStr') ?? 0;
+
+    // 6. Load Clean Streaks
+    final noBad = prefs.getBool('hab_no_bad_habits') ?? true;
+    final noFastFood = prefs.getBool('hab_no_fastfood') ?? true;
+    final noFap = prefs.getBool('hab_no_fap') ?? true;
+
+    // 7. Load Weekly Outcome Scorecard for selected date's week
+    final monday = date.subtract(Duration(days: date.weekday - 1));
+    final weekList = List<bool>.filled(5, false);
+    final rawWeekly = prefs.getString('weekly_scorecard_${dayKey(monday)}');
+    if (rawWeekly != null && rawWeekly.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawWeekly) as List;
+        for (int i = 0; i < 5 && i < decoded.length; i++) {
+          weekList[i] = decoded[i] == true;
+        }
+      } catch (_) {}
+    }
+
     if (!mounted) return;
     setState(() {
       _selectedWaterGlasses = waterVal.clamp(0, 10);
       _selectedFastStatus = fastStatus;
       _selectedIslamicHabits.clear();
       _selectedIslamicHabits.addAll(habits);
+      _focusTitle = focusTitle;
+      _focusWorked = focusWorked;
+      _focusProof = focusProof;
+      _focusTotalProofs = focusTotalProofs;
+      _focus30Day = focus30Day;
+      _ghazaliStepsDone = ghazaliSteps;
+      _habNoBadHabits = noBad;
+      _habNoFastFood = noFastFood;
+      _habNoFap = noFap;
+      _weeklyOutcomes = weekList;
     });
+  }
+
+  Future<void> _toggleIslamicHabit(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    final dateStr = dayKey(_selectedDate);
+    final next = !(_selectedIslamicHabits[name] ?? false);
+    HapticService.selection();
+    SoundManager.playTapClick();
+    setState(() => _selectedIslamicHabits[name] = next);
+    await prefs.setBool('islamic_habit_${name}_$dateStr', next);
+  }
+
+  Future<void> _toggleWeeklyOutcome(int index) async {
+    final prefs = await SharedPreferences.getInstance();
+    final monday = _selectedDate.subtract(
+      Duration(days: _selectedDate.weekday - 1),
+    );
+    HapticService.selection();
+    SoundManager.playTapClick();
+    setState(() => _weeklyOutcomes[index] = !_weeklyOutcomes[index]);
+    await prefs.setString(
+      'weekly_scorecard_${dayKey(monday)}',
+      jsonEncode(_weeklyOutcomes),
+    );
   }
 
   Future<void> _setWaterGlassesForSelectedDate(int count) async {
@@ -8293,6 +8555,343 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     appColors: appColors,
                   ),
                 ],
+              ),
+            ),
+
+            // 10. EXTRA ISLAMIC HABITS
+            _buildSection(
+              title: 'Islamic Habits',
+              rightText:
+                  '${_selectedIslamicHabits.values.where((v) => v).length}/${_extraHabitNames.length}',
+              rightColor:
+                  _selectedIslamicHabits.values.where((v) => v).length ==
+                      _extraHabitNames.length
+                  ? appColors.emerald
+                  : appColors.text3,
+              appColors: appColors,
+              child: Column(
+                children: _extraHabitNames.map((name) {
+                  final done = _selectedIslamicHabits[name] ?? false;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: GestureDetector(
+                      onTap: () => _toggleIslamicHabit(name),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: done
+                              ? appColors.emerald.withValues(alpha: 0.12)
+                              : appColors.card,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: done
+                                ? appColors.emerald.withValues(alpha: 0.45)
+                                : appColors.cardBorder,
+                            width: 0.6,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              done
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 16,
+                              color: done ? appColors.emerald : appColors.text3,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: AppFonts.text(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: done ? appColors.text1 : appColors.text2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
+            // 11. 1 PRIMARY FOCUS & 30-DAY PROOFS
+            _buildSection(
+              title: '1 Primary Focus',
+              rightText: '$_focusTotalProofs Proofs',
+              rightColor: appColors.gold,
+              appColors: appColors,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _focusTitle.trim().isNotEmpty
+                        ? _focusTitle
+                        : 'No primary objective set yet',
+                    style: AppFonts.text(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: _focusTitle.trim().isNotEmpty
+                          ? appColors.text1
+                          : appColors.text3,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _buildMiniCard(
+                        label: 'Worked Today',
+                        value: _focusWorked ? 'Yes' : 'No',
+                        valueColor:
+                            _focusWorked ? appColors.emerald : appColors.text3,
+                        appColors: appColors,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildMiniCard(
+                        label: 'Delivered Proof',
+                        value: _focusProof ? 'Shipped' : 'Pending',
+                        valueColor:
+                            _focusProof ? appColors.gold : appColors.text3,
+                        appColors: appColors,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Last 30 days',
+                    style: AppFonts.compact(
+                      fontSize: 10.5,
+                      color: appColors.text3,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: List.generate(15, (col) {
+                      final state = _focus30Day[col];
+                      return Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(right: col == 14 ? 0 : 4),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: state == 2
+                                    ? appColors.gold
+                                    : state == 1
+                                        ? appColors.emerald.withValues(alpha: 0.7)
+                                        : appColors.card,
+                                borderRadius: BorderRadius.circular(3.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: List.generate(15, (col) {
+                      final state = _focus30Day[15 + col];
+                      return Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(right: col == 14 ? 0 : 4),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: state == 2
+                                    ? appColors.gold
+                                    : state == 1
+                                        ? appColors.emerald.withValues(alpha: 0.7)
+                                        : appColors.card,
+                                borderRadius: BorderRadius.circular(3.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+            ),
+
+            // 12. MUHASABAH AUDIT (AL-GHAZALI)
+            _buildSection(
+              title: 'Muhasabah Audit',
+              rightText: '$_ghazaliStepsDone / 6 steps',
+              rightColor: _ghazaliStepsDone >= 6
+                  ? appColors.emerald
+                  : (_ghazaliStepsDone > 0 ? appColors.gold : appColors.text3),
+              appColors: appColors,
+              child: GestureDetector(
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const GhazaliAccountabilityScreen(),
+                    ),
+                  );
+                  _loadDayData(_selectedDate);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: appColors.card,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: appColors.cardBorder, width: 0.5),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _ghazaliStepsDone >= 6
+                                  ? 'Audit Completed'
+                                  : (_ghazaliStepsDone > 0
+                                      ? 'In Progress ($_ghazaliStepsDone of 6 steps)'
+                                      : 'Tap to start 6-step Nafs audit'),
+                              style: AppFonts.text(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: appColors.text1,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Al-Ghazali evening accountability',
+                              style: AppFonts.text(
+                                fontSize: 11,
+                                color: appColors.text3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 13,
+                        color: appColors.text3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // 13. CLEAN STREAKS
+            _buildSection(
+              title: 'Clean Streaks',
+              rightText:
+                  '${[_habNoFap, _habNoBadHabits, _habNoFastFood].where((v) => v).length}/3 Clean',
+              rightColor: (_habNoFap && _habNoBadHabits && _habNoFastFood)
+                  ? appColors.emerald
+                  : appColors.gold,
+              appColors: appColors,
+              child: Row(
+                children: [
+                  _buildMiniCard(
+                    label: 'Pure Mind',
+                    value: _habNoFap ? 'Clean' : 'Reset',
+                    valueColor: _habNoFap ? appColors.emerald : appColors.red,
+                    appColors: appColors,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildMiniCard(
+                    label: 'Bad Habits',
+                    value: _habNoBadHabits ? 'Clean' : 'Reset',
+                    valueColor:
+                        _habNoBadHabits ? appColors.emerald : appColors.red,
+                    appColors: appColors,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildMiniCard(
+                    label: 'Fast Food',
+                    value: _habNoFastFood ? 'Clean' : 'Reset',
+                    valueColor:
+                        _habNoFastFood ? appColors.emerald : appColors.red,
+                    appColors: appColors,
+                  ),
+                ],
+              ),
+            ),
+
+            // 14. WEEKLY OUTCOME SCORECARD
+            _buildSection(
+              title: 'Weekly Outcome Scorecard',
+              rightText:
+                  '${_weeklyOutcomes.where((v) => v).length}/5 this week',
+              rightColor: _weeklyOutcomes.where((v) => v).length >= 4
+                  ? appColors.emerald
+                  : appColors.gold,
+              appColors: appColors,
+              child: Column(
+                children: List.generate(_weeklyOutcomeLabels.length, (idx) {
+                  final done = _weeklyOutcomes[idx];
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: idx == _weeklyOutcomeLabels.length - 1 ? 0 : 8,
+                    ),
+                    child: GestureDetector(
+                      onTap: () => _toggleWeeklyOutcome(idx),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: done
+                              ? appColors.gold.withValues(alpha: 0.12)
+                              : appColors.card,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: done
+                                ? appColors.gold.withValues(alpha: 0.45)
+                                : appColors.cardBorder,
+                            width: 0.6,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              done
+                                  ? Icons.check_box_rounded
+                                  : Icons.check_box_outline_blank_rounded,
+                              size: 16,
+                              color: done ? appColors.gold : appColors.text3,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _weeklyOutcomeLabels[idx],
+                                style: AppFonts.text(
+                                  fontSize: 12,
+                                  fontWeight:
+                                      done ? FontWeight.w600 : FontWeight.w500,
+                                  color: done ? appColors.text1 : appColors.text2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ),
             ),
           ],
