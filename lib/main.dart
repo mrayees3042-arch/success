@@ -3276,11 +3276,11 @@ class _TodayScreenState extends State<TodayScreen>
 
     Color progressColor;
     if (dayProgress < 0.35) {
-      progressColor = goldColor;
+      progressColor = isDark ? goldColor : widget.theme.gold;
     } else if (dayProgress < 0.75) {
-      progressColor = tealColor;
+      progressColor = isDark ? tealColor : widget.theme.teal;
     } else {
-      progressColor = const Color(0xFF94A3B8);
+      progressColor = isDark ? const Color(0xFF2DD4A8) : widget.theme.teal;
     }
 
     return Container(
@@ -3427,15 +3427,16 @@ class _TodayScreenState extends State<TodayScreen>
     const fapColor = Color(0xFF818CF8);
 
     final allClean = _habNoBadHabits && _habFastFood && _habNoFap;
+    final effectiveStreak = (allClean && maxStreak == 0) ? 1 : maxStreak;
     final milestones = [7, 14, 30, 60, 90, 180];
 
     String motivationalText() {
-      if (maxStreak >= 180) return 'Half a year! You are legendary 👑';
-      if (maxStreak >= 90) return 'Three months strong! 🏆';
-      if (maxStreak >= 30) return 'Incredible self-control! 🌟';
-      if (maxStreak >= 14) return 'Two weeks! Keep pushing 🚀';
-      if (maxStreak >= 7) return 'One week down, stay strong! 💪';
-      if (maxStreak >= 1) return 'Streak active. Keep going strong! 🔥';
+      if (effectiveStreak >= 180) return 'Half a year! You are legendary 👑';
+      if (effectiveStreak >= 90) return 'Three months strong! 🏆';
+      if (effectiveStreak >= 30) return 'Incredible self-control! 🌟';
+      if (effectiveStreak >= 14) return 'Two weeks! Keep pushing 🚀';
+      if (effectiveStreak >= 7) return 'One week down, stay strong! 💪';
+      if (effectiveStreak >= 1) return 'Streak active. Keep going strong! 🔥';
       return 'Today is a clean slate. Stay focused! 🌱';
     }
 
@@ -3666,7 +3667,7 @@ class _TodayScreenState extends State<TodayScreen>
             resetKey: 'no_bad_habits_last_reset',
           ),
           subHabitRow(
-            label: 'Clean Eating (No Fast Food)',
+            label: 'No Fast Food',
             icon: Icons.restaurant_rounded,
             iconColor: fastFoodColor,
             checked: _habFastFood,
@@ -3681,10 +3682,10 @@ class _TodayScreenState extends State<TodayScreen>
           Builder(
             builder: (context) {
               final nextM = milestones.firstWhere(
-                (m) => m > maxStreak,
+                (m) => m > effectiveStreak,
                 orElse: () => 180,
               );
-              final remaining = nextM - maxStreak;
+              final remaining = nextM - effectiveStreak;
               return Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -3700,7 +3701,7 @@ class _TodayScreenState extends State<TodayScreen>
                     const SizedBox(width: 8),
                     Text(
                       remaining > 0
-                          ? 'Reach a $nextM-day streak in $remaining more days'
+                          ? 'Reach a $nextM-day streak in $remaining more ${remaining == 1 ? 'day' : 'days'}'
                           : 'Milestone reached! Legend! 🏆',
                       style: AppFonts.text(
                         fontSize: 11,
@@ -5015,10 +5016,9 @@ class _TodayScreenState extends State<TodayScreen>
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
-                  clipBehavior: Clip.none,
                   padding: const EdgeInsets.fromLTRB(
                     20,
-                    0,
+                    8,
                     20,
                     90,
                   ), // Padded bottom
