@@ -452,11 +452,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     AppOpenService.recordAppOpen();
-    _loadUserProfile();
-    _loadAppData();
-    _loadIncome();
-    _loadExpenses();
-    _loadWater();
+    _initAndCheckMonth();
 
     _orbController = AnimationController(
       vsync: this,
@@ -482,7 +478,12 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   Future<void> _loadUserProfile() async {
     final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString('user_name');
+    var name = prefs.getString('user_name');
+    if (name != null && name.trim().toLowerCase() == 'rayees3042') {
+      name = 'Rayees';
+      await prefs.setString('user_name', 'Rayees');
+      FirebaseSyncService.instance.scheduleAutoSyncUp();
+    }
     final year = prefs.getInt('user_goal_year');
     final month = prefs.getInt('user_goal_month');
     final day = prefs.getInt('user_goal_day');
@@ -1047,14 +1048,115 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   bool get widgetIsDark => _theme.isDark;
 
-  Future<void> _printPdf(BuildContext context) async {
+  Future<void> _initAndCheckMonth() async {
+    await Future.wait([
+      _loadUserProfile(),
+      _loadAppData(),
+      _loadIncome(),
+      _loadExpenses(),
+      _loadWater(),
+    ]);
+    await _checkAndHandleMonthRollover();
+  }
+
+  Future<void> _checkAndHandleMonthRollover() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final currentMonth =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final activeMonth = prefs.getString('active_month_key');
+
+    if (activeMonth == null) {
+      await prefs.setString('active_month_key', currentMonth);
+      return;
+    }
+
+    if (activeMonth != currentMonth) {
+      final parts = activeMonth.split('-');
+      if (parts.length == 2) {
+        final y = int.tryParse(parts[0]) ?? now.year;
+        final m = int.tryParse(parts[1]) ?? now.month;
+        final prevStart = DateTime(y, m, 1);
+        final prevEnd = DateTime(y, m + 1, 0);
+        if (prefs.getString('last_auto_pdf_month') != activeMonth && mounted) {
+          await _printPdf(
+            context,
+            customStart: prevStart,
+            customEnd: prevEnd,
+            autoTriggered: true,
+          );
+          await prefs.setString('last_auto_pdf_month', activeMonth);
+        }
+      }
+
+      // Reset monthly activity ONLY (keep Debt Payoff, Goals, Clean Streaks, Primary Focus title & settings)
+      final prefixesToClear = [
+        'fast_status_',
+        'islamic_habit_',
+        'ghazali_entry_',
+        'ghazali_completed_steps_',
+        'primary_focus_prep_',
+        'primary_focus_proof_',
+        'clean_confirmed_',
+        'weekly_scorecard_',
+      ];
+      for (final k in prefs.getKeys().toList()) {
+        if (prefixesToClear.any((p) => k.startsWith(p))) {
+          await prefs.remove(k);
+        }
+      }
+      await prefs.remove(_prefsWorkoutProgressKey);
+      await prefs.remove('workout_state_v1');
+
+      if (mounted) {
+        setState(() {
+          _history.clear();
+          _incomeLog.clear();
+          _expenseLog.clear();
+          _waterGlasses = 0;
+          _workoutProgress = null;
+        });
+      }
+      await _saveHistory();
+      await _saveIncome();
+      await _saveExpenses();
+      await _saveWater();
+      await prefs.setString('active_month_key', currentMonth);
+      FirebaseSyncService.instance.scheduleAutoSyncUp();
+      return;
+    }
+
+    final lastDayOfMonth = DateTime(now.year, now.month + 1, 0).day;
+    if (now.day == lastDayOfMonth &&
+        prefs.getString('last_auto_pdf_month') != currentMonth &&
+        mounted) {
+      await _printPdf(
+        context,
+        customStart: DateTime(now.year, now.month, 1),
+        customEnd: now,
+        autoTriggered: true,
+      );
+      await prefs.setString('last_auto_pdf_month', currentMonth);
+    }
+  }
+
+  Future<void> _printPdf(
+    BuildContext context, {
+    DateTime? customStart,
+    DateTime? customEnd,
+    bool autoTriggered = false,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       HapticService.selection();
       final prefs = await SharedPreferences.getInstance();
       final days = <DailyHabitData>[];
       final now = DateTime.now();
-      final startDate = now.subtract(const Duration(days: 29));
+      final endDate = customEnd ?? now;
+      final startDate =
+          customStart ?? endDate.subtract(const Duration(days: 29));
+      final totalSpan =
+          endDate.difference(startDate).inDays.clamp(0, 365) + 1;
       const extraHabitNames = [
         'Quran 1 page',
         'Evening adhkar',
@@ -1062,8 +1164,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         'Sleep before midnight',
       ];
 
-      for (var i = 29; i >= 0; i--) {
-        final date = now.subtract(Duration(days: i));
+      for (var i = 0; i < totalSpan; i++) {
+        final date = startDate.add(Duration(days: i));
         final dateStr = dayKey(date);
         final record = _recordFor(date);
 
@@ -1079,7 +1181,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         }
 
         // Water glasses (fallback to _waterGlasses for today if channel unavailable)
-        int waterVal = i == 0 ? _waterGlasses : 0;
+        int waterVal = dateStr == dayKey(now) ? _waterGlasses : 0;
         try {
           final rawWater = await _channel.invokeMethod<String>(
             'getString',
@@ -1163,22 +1265,33 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
       int lifeGoalsDone = 0;
       int lifeGoalsTotal = 0;
+      List<Map<String, dynamic>> lifeGoalsList = [];
       final rawLifeGoals = prefs.getString('life_plan_goals');
       if (rawLifeGoals != null && rawLifeGoals.isNotEmpty) {
         try {
           final goals = jsonDecode(rawLifeGoals) as List;
-          lifeGoalsTotal = goals.length;
-          lifeGoalsDone = goals
-              .whereType<Map<String, dynamic>>()
-              .where((g) => g['isCompleted'] == true || g['completed'] == true)
+          lifeGoalsList = goals.whereType<Map<String, dynamic>>().toList();
+          lifeGoalsTotal = lifeGoalsList.length;
+          lifeGoalsDone = lifeGoalsList
+              .where((g) => g['isDone'] == true || g['isCompleted'] == true || g['completed'] == true)
               .length;
+        } catch (_) {}
+      }
+
+      List<Map<String, dynamic>> debtItemsList = [];
+      final rawDebts = prefs.getString('income_debt_allocations_list');
+      if (rawDebts != null && rawDebts.isNotEmpty) {
+        try {
+          debtItemsList = (jsonDecode(rawDebts) as List)
+              .whereType<Map<String, dynamic>>()
+              .toList();
         } catch (_) {}
       }
 
       final reportData = HabitReportData(
         userName: _userName.isNotEmpty ? _userName : 'Rayees',
         startDate: startDate,
-        endDate: now,
+        endDate: endDate,
         days: days,
         openDates: openDates,
         primaryFocusTitle: primaryFocusTitle,
@@ -1190,10 +1303,23 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         pureMindStreak: prefs.getInt('pure_mind_days_clean') ?? 0,
         lifePlanGoalsDone: lifeGoalsDone,
         lifePlanGoalsTotal: lifeGoalsTotal,
+        debtItems: debtItemsList,
+        lifeGoals: lifeGoalsList,
       );
 
       final pdfBytes = await PsychologyReportService.generatePdfBytes(reportData);
-      final fileName = 'muttaqin_30_day_report_${dayKey(now)}.pdf';
+      final monthTag =
+          '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}';
+      final fileName = autoTriggered
+          ? 'muttaqin_monthly_report_$monthTag.pdf'
+          : 'muttaqin_report_${dayKey(endDate)}.pdf';
+
+      if (autoTriggered) {
+        try {
+          final dlFile = File('/storage/emulated/0/Download/$fileName');
+          await dlFile.writeAsBytes(pdfBytes, flush: true);
+        } catch (_) {}
+      }
 
       await Printing.sharePdf(
         bytes: pdfBytes,
@@ -6810,10 +6936,12 @@ class _HabitsScreenState extends State<HabitsScreen> {
   int _focusTotalProofs = 0;
   List<int> _focus30Day = List<int>.filled(30, 0);
   int _ghazaliStepsDone = 0;
-  bool _habNoBadHabits = true;
-  bool _habNoFastFood = true;
-  bool _habNoFap = true;
+  bool _habNoBadHabits = false;
+  bool _habNoFastFood = false;
+  bool _habNoFap = false;
   List<bool> _weeklyOutcomes = List<bool>.filled(5, false);
+  List<Map<String, dynamic>> _debtItems = [];
+  List<Map<String, dynamic>> _lifeGoals = [];
 
   static const _weeklyOutcomeLabels = [
     'Shipped 1 real deliverable',
@@ -6889,10 +7017,13 @@ class _HabitsScreenState extends State<HabitsScreen> {
     // 5. Load Ghazali Muhasabah Audit steps
     final ghazaliSteps = prefs.getInt('ghazali_completed_steps_$dateStr') ?? 0;
 
-    // 6. Load Clean Streaks
-    final noBad = prefs.getBool('hab_no_bad_habits') ?? true;
-    final noFastFood = prefs.getBool('hab_no_fastfood') ?? true;
-    final noFap = prefs.getBool('hab_no_fap') ?? true;
+    // 6. Load Clean Streaks (per-date opt-in)
+    final noBad =
+        prefs.getBool('clean_confirmed_hab_no_bad_habits_$dateStr') ?? false;
+    final noFastFood =
+        prefs.getBool('clean_confirmed_hab_no_fastfood_$dateStr') ?? false;
+    final noFap =
+        prefs.getBool('clean_confirmed_hab_no_fap_$dateStr') ?? false;
 
     // 7. Load Weekly Outcome Scorecard for selected date's week
     final monday = date.subtract(Duration(days: date.weekday - 1));
@@ -6904,6 +7035,27 @@ class _HabitsScreenState extends State<HabitsScreen> {
         for (int i = 0; i < 5 && i < decoded.length; i++) {
           weekList[i] = decoded[i] == true;
         }
+      } catch (_) {}
+    }
+
+    // 8. Load Debt Payoff & Goals (carried across months)
+    List<Map<String, dynamic>> debts = [];
+    final rawDebts = prefs.getString('income_debt_allocations_list');
+    if (rawDebts != null && rawDebts.isNotEmpty) {
+      try {
+        debts = (jsonDecode(rawDebts) as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+      } catch (_) {}
+    }
+
+    List<Map<String, dynamic>> goals = [];
+    final rawGoals = prefs.getString('life_plan_goals');
+    if (rawGoals != null && rawGoals.isNotEmpty) {
+      try {
+        goals = (jsonDecode(rawGoals) as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
       } catch (_) {}
     }
 
@@ -6923,6 +7075,8 @@ class _HabitsScreenState extends State<HabitsScreen> {
       _habNoFastFood = noFastFood;
       _habNoFap = noFap;
       _weeklyOutcomes = weekList;
+      _debtItems = debts;
+      _lifeGoals = goals;
     });
   }
 
@@ -8108,6 +8262,141 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   );
                 }),
               ),
+            ),
+
+            // 15. DEBT PAYOFF (CARRIED ACROSS MONTHS)
+            _buildSection(
+              title: 'Debt Payoff',
+              rightText: _debtItems.isEmpty
+                  ? 'No debts'
+                  : '${_debtItems.length} active',
+              rightColor: _debtItems.isEmpty ? appColors.text3 : appColors.gold,
+              appColors: appColors,
+              child: _debtItems.isEmpty
+                  ? Text(
+                      'No debts tracked. Log debts on the Income tab.',
+                      style: AppFonts.text(
+                        fontSize: 12.5,
+                        color: appColors.text3,
+                      ),
+                    )
+                  : Column(
+                      children: _debtItems.map((d) {
+                        final name = (d['name'] ?? 'Debt').toString();
+                        final total = (d['totalAmount'] as num?)?.toInt() ?? 0;
+                        final paid = (d['paidAmount'] as num?)?.toInt() ?? 0;
+                        final rem = (total - paid).clamp(0, total);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  name,
+                                  style: AppFonts.text(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: appColors.text1,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '₹$paid / ₹$total (₹$rem left)',
+                                style: AppFonts.compact(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: rem == 0
+                                      ? appColors.emerald
+                                      : appColors.text2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+            ),
+
+            // 16. GOALS MATRIX (CARRIED ACROSS MONTHS)
+            _buildSection(
+              title: 'Goals Matrix',
+              rightText: _lifeGoals.isEmpty
+                  ? 'Empty'
+                  : '${_lifeGoals.where((g) => g['isDone'] == true || g['isCompleted'] == true).length}/${_lifeGoals.length} done',
+              rightColor: appColors.emerald,
+              appColors: appColors,
+              child: _lifeGoals.isEmpty
+                  ? Text(
+                      'No goals or parked thoughts yet. Add them on the Goals tab.',
+                      style: AppFonts.text(
+                        fontSize: 12.5,
+                        color: appColors.text3,
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            _buildMiniCard(
+                              label: 'Parked',
+                              value:
+                                  '${_lifeGoals.where((g) => g['section'] == 'left').length}',
+                              valueColor: appColors.text2,
+                              appColors: appColors,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildMiniCard(
+                              label: 'Action / Buy',
+                              value:
+                                  '${_lifeGoals.where((g) => g['section'] != 'left').length}',
+                              valueColor: appColors.emerald,
+                              appColors: appColors,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ..._lifeGoals.take(5).map((g) {
+                          final title = (g['title'] ?? '').toString();
+                          final isLeft = g['section'] == 'left';
+                          final done =
+                              g['isDone'] == true || g['isCompleted'] == true;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  done
+                                      ? Icons.check_circle_rounded
+                                      : (isLeft
+                                          ? Icons.pause_circle_outline_rounded
+                                          : Icons.radio_button_unchecked_rounded),
+                                  size: 14,
+                                  color: done
+                                      ? appColors.emerald
+                                      : (isLeft
+                                          ? appColors.text3
+                                          : appColors.gold),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    style: AppFonts.text(
+                                      fontSize: 12.5,
+                                      color: done
+                                          ? appColors.text3
+                                          : appColors.text1,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -9647,10 +9936,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       icon: Icons.fitness_center,
       color: Colors.teal,
       exercises: [
-        ['Push-ups', '3 x 15 reps', 'Chest'],
-        ['Incline Push-ups', '3 x 15 reps', 'Incline'],
-        ['Pike Push-ups', '3 x 15 reps', 'Shoulders'],
-        ['Arm Circles', '3 x 15 reps', 'Shoulders & Arms'],
+        ['Push-ups', '4 x 15 reps', 'Chest'],
+        ['Incline Push-ups', '4 x 15 reps', 'Incline'],
+        ['Pike Push-ups', '4 x 15 reps', 'Shoulders'],
+        ['Arm Circles', '4 x 15 reps', 'Shoulders & Arms'],
       ],
     ),
     WorkoutDay(
@@ -9659,10 +9948,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       icon: Icons.accessibility_new_rounded,
       color: Colors.teal,
       exercises: [
-        ['Door Rows', '3 x 15 reps', 'Back'],
-        ['Plank Hold', '3 x 30 sec', 'Core'],
-        ['Leg Raises', '3 x 15 reps', 'Lower abs'],
-        ['Glute Bridges', '3 x 15 reps', 'Posterior chain'],
+        ['Door Rows', '4 x 15 reps', 'Back'],
+        ['Plank Hold', '4 x 30 sec', 'Core'],
+        ['Leg Raises', '4 x 15 reps', 'Lower abs'],
+        ['Glute Bridges', '4 x 15 reps', 'Posterior chain'],
       ],
     ),
     WorkoutDay(
@@ -9671,10 +9960,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       icon: Icons.directions_run,
       color: Colors.teal,
       exercises: [
-        ['Bodyweight Squats', '3 x 15 reps', 'Full depth'],
-        ['Jump Squats', '3 x 15 reps', 'Explosive'],
-        ['Lunges', '3 x 15 reps', 'Each leg'],
-        ['Calf Raises', '3 x 15 reps', 'Calves'],
+        ['Bodyweight Squats', '4 x 15 reps', 'Full depth'],
+        ['Jump Squats', '4 x 15 reps', 'Explosive'],
+        ['Lunges', '4 x 15 reps', 'Each leg'],
+        ['Calf Raises', '4 x 15 reps', 'Calves'],
       ],
     ),
   ];
@@ -10387,8 +10676,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   void _showAddNewWorkoutModal(ThemeColors theme) {
     final nameCtrl = TextEditingController();
-    final setsCtrl = TextEditingController(text: '3');
-    final repsCtrl = TextEditingController(text: '15');
+    final setsCtrl = TextEditingController(text: '4');
+    final repsCtrl = TextEditingController(text: '4');
     final muscleCtrl = TextEditingController(text: 'Full Body');
     String selectedDayTitle = _selectedSplit.title;
 
@@ -10530,8 +10819,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                       ),
                       onPressed: () {
                         final name = nameCtrl.text.trim();
-                        final sets = int.tryParse(setsCtrl.text.trim()) ?? 3;
-                        final reps = int.tryParse(repsCtrl.text.trim()) ?? 5;
+                        final sets = int.tryParse(setsCtrl.text.trim()) ?? 4;
+                        final reps = int.tryParse(repsCtrl.text.trim()) ?? 4;
                         final muscle = muscleCtrl.text.trim().isEmpty ? 'Full Body' : muscleCtrl.text.trim();
                         if (name.isEmpty) return;
 
@@ -10749,9 +11038,21 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   Widget _buildWorkoutContent(BuildContext context) {
     final theme = widget.theme;
-    final todayCompleted = _dayCompletedExercises(_selectedSplit) == _selectedSplit.exercises.length;
-    final currentStreak = todayCompleted ? 1 : 0;
     final exercisesCount = _selectedSplit.exercises.length;
+    final splitIndex = _plan.indexWhere((p) => p.title == _selectedSplit.title);
+    final dayNum = (splitIndex == -1 ? 0 : splitIndex) + 1;
+    final totalSets = _selectedSplit.exercises.fold<int>(
+      0,
+      (sum, ex) => sum + parseSets(ex[1]),
+    );
+    final doneSets = _dayCompletedSets(_selectedSplit).clamp(0, totalSets);
+    final firstPendingIdx = _selectedSplit.exercises.indexWhere((ex) {
+      final k = '${_selectedSplit.title}|${ex[0]}';
+      return _exerciseStates[k]?.completed != true;
+    });
+    final nextExName = firstPendingIdx != -1
+        ? _selectedSplit.exercises[firstPendingIdx][0]
+        : '';
 
     return SafeArea(
       child: Stack(
@@ -10780,157 +11081,228 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                 duration: Duration(milliseconds: _showRepCounter ? 450 : 350),
                 curve: _showRepCounter ? Curves.easeOutCubic : Curves.easeInCubic,
                 opacity: _showRepCounter ? 0.3 : 1.0,
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 1. HEADER BAR
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'TRAINING',
-                                  style: AppFonts.text(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.2,
-                                    color: theme.text3,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _weekdayName(DateTime.now()),
-                                  style: AppFonts.display(
-                                    fontSize: 34,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.68,
-                                    color: theme.text1,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${_selectedSplit.title} · $exercisesCount Exercises · ~25 Min',
-                                  style: AppFonts.text(
-                                    fontSize: 13.5,
-                                    color: theme.text2,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 2. SESSION HERO CARD
-                      _buildSessionHeroCard(theme),
-                      const SizedBox(height: 14),
-
-                      // 3. ROUTINE CONFIRMATION BAR
-                      _buildRoutineConfirmationBar(theme),
-                      const SizedBox(height: 10),
-
-                      // EXERCISE LIST
-                      KeyedSubtree(
-                        key: ValueKey(_selectedSplit.title),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.only(top: 16, bottom: 24),
                         child: Column(
-                          children: List.generate(_selectedSplit.exercises.length, (index) {
-                            final exercise = _selectedSplit.exercises[index];
-                            final key = '${_selectedSplit.title}|${exercise[0]}';
-                            final state = _exerciseStates[key];
-                            final completed = state?.completed == true;
-                            final sets = parseSets(exercise[1]);
-                            final reps = state != null ? state.maxReps : parseReps(exercise[1]);
-                            final muscle = exercise.length > 2 ? exercise[2] : '';
-                            return _ScrollRevealWidget(
-                              index: index,
-                              scrollController: _scrollController,
-                              child: ExerciseLogRowWidget(
-                                index: index,
-                                theme: theme,
-                                exercise: exercise,
-                                isLibrary: false,
-                                completed: completed,
-                                sets: sets,
-                                reps: reps,
-                                muscle: muscle,
-                                onToggle: () => _toggleExercise(key),
-                                onTapReps: () {
-                                  if (state != null) {
-                                    setState(() {
-                                      _selectNewPhrase();
-                                      _activeExerciseState = state;
-                                      _activeExerciseName = exercise[0];
-                                      _repsRemaining = state.repsRemaining;
-                                      if (_repsRemaining <= 0) {
-                                        _repsRemaining = state.maxReps;
-                                      }
-                                      _showRepCounter = true;
-                                    });
-                                    _MainScreenState.hideBottomNavNotifier.value = true;
-                                  }
-                                },
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Add Workout Exercise Button
-                      GestureDetector(
-                        onTap: () => _showAddNewWorkoutModal(theme),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: theme.isDark
-                                ? const Color(0xFF2DD4A8).withValues(alpha: 0.1)
-                                : const Color(0xFF0D9488).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: theme.isDark
-                                  ? const Color(0xFF2DD4A8).withValues(alpha: 0.3)
-                                  : const Color(0xFF0D9488).withValues(alpha: 0.3),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.add_rounded,
-                                size: 18,
-                                color: theme.isDark ? const Color(0xFF2DD4A8) : const Color(0xFF0D9488),
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'Add Exercise to ${_selectedSplit.title}',
-                                  style: AppFonts.text(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.isDark ? const Color(0xFF2DD4A8) : const Color(0xFF0D9488),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. HEADER + SEGMENTED SET PROGRESS
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          _weekdayName(DateTime.now()),
+                                          style: AppFonts.display(
+                                            fontSize: 34,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.68,
+                                            color: theme.text1,
+                                          ),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () {
+                                          final nextIdx = ((splitIndex == -1 ? 0 : splitIndex) + 1) % _plan.length;
+                                          setState(() => _selectedSplit = _plan[nextIdx]);
+                                          _savePreferences();
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: theme.elevated,
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            'Day $dayNum of ${_plan.length} ›',
+                                            style: AppFonts.compact(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: theme.text2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  overflow: TextOverflow.ellipsis,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Bodyweight, day $dayNum of ${_plan.length}',
+                                    style: AppFonts.text(
+                                      fontSize: 14,
+                                      color: theme.text2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  // Segmented progress bar (1 pill per set)
+                                  Row(
+                                    children: List.generate(
+                                      totalSets > 0 ? totalSets : exercisesCount,
+                                      (idx) => Expanded(
+                                        child: Container(
+                                          height: 6,
+                                          margin: EdgeInsets.only(
+                                            right: idx == (totalSets > 0 ? totalSets : exercisesCount) - 1 ? 0 : 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: idx < doneSets
+                                                ? theme.teal
+                                                : theme.elevated,
+                                            borderRadius: BorderRadius.circular(3),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        '$doneSets of $totalSets sets done',
+                                        style: AppFonts.text(
+                                          fontSize: 12.5,
+                                          color: theme.text2,
+                                        ),
+                                      ),
+                                      Text(
+                                        'About 25 minutes',
+                                        style: AppFonts.text(
+                                          fontSize: 12.5,
+                                          color: theme.text2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Divider(height: 0.5, thickness: 0.5, color: theme.border),
+
+                            // 2. FULL-WIDTH EXERCISE ROWS
+                            KeyedSubtree(
+                              key: ValueKey(_selectedSplit.title),
+                              child: Column(
+                                children: List.generate(_selectedSplit.exercises.length, (index) {
+                                  final exercise = _selectedSplit.exercises[index];
+                                  final key = '${_selectedSplit.title}|${exercise[0]}';
+                                  final state = _exerciseStates[key];
+                                  final completed = state?.completed == true;
+                                  final sets = parseSets(exercise[1]);
+                                  final reps = state != null ? state.maxReps : parseReps(exercise[1]);
+                                  final muscle = exercise.length > 2 ? exercise[2] : '';
+                                  final setsDoneForRow = completed
+                                      ? sets
+                                      : ((state?.currentSet ?? 1) - 1).clamp(0, sets);
+                                  final isActiveRow = index == firstPendingIdx;
+
+                                  return Column(
+                                    children: [
+                                      ExerciseLogRowWidget(
+                                        index: index,
+                                        theme: theme,
+                                        exercise: exercise,
+                                        isLibrary: false,
+                                        completed: completed,
+                                        isActive: isActiveRow,
+                                        sets: sets,
+                                        setsCompleted: setsDoneForRow,
+                                        reps: reps,
+                                        muscle: muscle,
+                                        onToggle: () => _toggleExercise(key),
+                                        onTapReps: () {
+                                          if (state != null) {
+                                            setState(() {
+                                              _selectNewPhrase();
+                                              _activeExerciseState = state;
+                                              _activeExerciseName = exercise[0];
+                                              _repsRemaining = state.repsRemaining;
+                                              if (_repsRemaining <= 0) {
+                                                _repsRemaining = state.maxReps;
+                                              }
+                                              _showRepCounter = true;
+                                            });
+                                            _MainScreenState.hideBottomNavNotifier.value = true;
+                                          }
+                                        },
+                                      ),
+                                      Divider(
+                                        height: 0.5,
+                                        thickness: 0.5,
+                                        color: theme.border,
+                                      ),
+                                    ],
+                                  );
+                                }),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // 3. UNDERLINED ADD EXERCISE LINK
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              child: GestureDetector(
+                                onTap: () => _showAddNewWorkoutModal(theme),
+                                child: Text(
+                                  'Add an exercise to ${_selectedSplit.title.toLowerCase()}',
+                                  style: AppFonts.text(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.text1,
+                                    decoration: TextDecoration.underline,
+                                  ),
                                 ),
                               ),
-                            ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // 4. BOTTOM PRIMARY CTA
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                      child: GestureDetector(
+                        onTap: _startTodayWorkout,
+                        child: Container(
+                          height: 54,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: theme.teal,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            nextExName.isNotEmpty
+                                ? 'Start with ${nextExName.toLowerCase()}'
+                                : 'Workout complete',
+                            style: AppFonts.display(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: theme.isDark ? Colors.black : Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 40),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -19667,7 +20039,9 @@ class ExerciseLogRowWidget extends StatefulWidget {
   final List<String> exercise;
   final bool isLibrary;
   final bool completed;
+  final bool isActive;
   final int sets;
+  final int setsCompleted;
   final int reps;
   final String muscle;
   final VoidCallback onToggle;
@@ -19680,7 +20054,9 @@ class ExerciseLogRowWidget extends StatefulWidget {
     required this.exercise,
     required this.isLibrary,
     required this.completed,
+    this.isActive = false,
     required this.sets,
+    this.setsCompleted = 0,
     required this.reps,
     required this.muscle,
     required this.onToggle,
@@ -19868,240 +20244,110 @@ class _ExerciseLogRowWidgetState extends State<ExerciseLogRowWidget>
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final isFirstNextUp = widget.index == 0 && !widget.completed && !widget.isLibrary;
+    final isActive = widget.isActive && !widget.completed && !widget.isLibrary;
+    final subtitleText =
+        '${widget.reps} ${_isIsometric ? 'sec' : 'reps'}, ${primaryMuscle.toLowerCase()}';
 
-    // Spec Colors
-    final dayAccent = const Color(0xFF0D9488);
-    final nightAccent = const Color(0xFF2DD4A8);
-    final accentCol = theme.isDark ? nightAccent : dayAccent;
-
-    final primaryTextCol = theme.isDark ? const Color(0xFFE8E8F0) : const Color(0xFF1C1914);
-    final secondaryTextCol = theme.isDark ? const Color(0xFF8B8B9A) : const Color(0xFF6B6560);
-    final mutedTextCol = theme.isDark ? const Color(0xFF4A4A5A) : const Color(0xFFA8A29D);
-
-    // Card background, border and shadow according to spec
-    Color baseBg;
-    BoxBorder border;
-    List<BoxShadow> shadows = [];
-
-    if (isFirstNextUp) {
-      baseBg = theme.isDark
-          ? nightAccent.withOpacity(0.04)
-          : dayAccent.withOpacity(0.04);
-      border = Border.all(
-          color: theme.isDark
-              ? nightAccent.withOpacity(0.25)
-              : dayAccent.withOpacity(0.25),
-          width: 1.5);
-      
-      shadows = [
-        if (theme.isDark)
-          BoxShadow(
-            color: nightAccent.withOpacity(0.06),
-            blurRadius: 20,
-          )
-        else
-          BoxShadow(
-            color: const Color(0xFF3C321E).withOpacity(0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          )
-      ];
-    } else {
-      baseBg = theme.isDark
-          ? const Color(0xFF141423).withOpacity(0.55)
-          : Colors.white.withOpacity(0.60);
-      border = Border.all(
-          color: theme.isDark
-              ? Colors.white.withOpacity(0.04)
-              : Colors.white.withOpacity(0.70),
-          width: 1);
-      shadows = [
-        BoxShadow(
-          color: theme.isDark
-              ? Colors.black.withOpacity(0.4)
-              : const Color(0xFF3C321E).withOpacity(0.06),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
-        )
-      ];
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          onTapDown: (_) => _pressController.forward(),
-          onTapUp: (_) {
-            _pressController.reverse();
-            HapticService.tapFeedback();
-            SoundManager.playTapClick();
-            widget.onTapReps();
-          },
-          onTapCancel: () => _pressController.reverse(),
-          child: AnimatedBuilder(
-            animation: _pressController,
-            builder: (context, child) {
-              final pressVal = _pressController.value;
-              final scale = 1.0 - (0.02 * pressVal);
-
-              return Transform.scale(
-                scale: scale,
-                child: AnimatedOpacity(
-                  opacity: widget.completed ? 0.55 : 1.0,
-                  duration: const Duration(milliseconds: 300),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    constraints: const BoxConstraints(minHeight: 76),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: shadows,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticService.tapFeedback();
+        SoundManager.playTapClick();
+        widget.onTapReps();
+      },
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: isActive
+              ? theme.teal.withValues(alpha: 0.08)
+              : Colors.transparent,
+          border: isActive
+              ? Border(left: BorderSide(color: theme.teal, width: 3.5))
+              : null,
+        ),
+        padding: EdgeInsets.fromLTRB(isActive ? 16.5 : 20, 16, 20, 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    normalizeExerciseName(widget.exercise[0]),
+                    style: AppFonts.text(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: widget.completed ? theme.text3 : theme.text1,
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: baseBg,
-                            borderRadius: BorderRadius.circular(18),
-                            border: border,
-                          ),
-                          child: Stack(
-                            children: [
-                              // Left Accent Bar (Item 1)
-                              if (isFirstNextUp)
-                                Positioned(
-                                  left: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  width: 3,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: accentCol,
-                                      borderRadius: const BorderRadius.only(
-                                        topLeft: Radius.circular(18),
-                                        bottomLeft: Radius.circular(18),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                child: Row(
-                                  children: [
-                                    // Clean Left-Aligned Apple Order Number
-                                    SizedBox(
-                                      width: 24,
-                                      child: Text(
-                                        '${widget.index + 1}.',
-                                        style: AppFonts.text(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color: isFirstNextUp
-                                              ? accentCol
-                                              : (widget.completed
-                                                  ? accentCol
-                                                  : mutedTextCol),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // Name + Sets/Reps · PrimaryMuscle
-                                    Expanded(
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            normalizeExerciseName(widget.exercise[0]),
-                                            style: AppFonts.text(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: -0.41,
-                                              color: primaryTextCol,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${widget.sets} × ${_isIsometric ? '${widget.reps} sec' : '${widget.reps}'} · ${primaryMuscle.split(',').first.trim()}',
-                                            style: AppFonts.text(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w400,
-                                              letterSpacing: -0.08,
-                                              color: secondaryTextCol,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                    // Target Number + Unit + Last Benchmark Sub-line
-                                    Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                                          textBaseline: TextBaseline.alphabetic,
-                                          children: [
-                                            Text(
-                                              '${widget.reps}',
-                                              style: AppFonts.text(
-                                                fontSize: 28,
-                                                fontWeight: FontWeight.w300,
-                                                letterSpacing: -0.5,
-                                                color: primaryTextCol,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: 3),
-                                            Text(
-                                              _isIsometric ? 'sec' : 'reps',
-                                              style: AppFonts.text(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w400,
-                                                letterSpacing: -0.08,
-                                                color: mutedTextCol,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        Text(
-                                          'Last: ${widget.reps}',
-                                          style: AppFonts.text(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: theme.isDark
-                                                ? Colors.white38
-                                                : Colors.black38,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitleText,
+                    style: AppFonts.text(
+                      fontSize: 13,
+                      color: theme.text2,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Last time ${widget.reps}',
+                    style: AppFonts.text(
+                      fontSize: 12.5,
+                      color: theme.text3,
                     ),
                   ),
-                ),
-              );
-            },
-          ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(widget.sets.clamp(1, 5), (sIdx) {
+                final setDone = sIdx < widget.setsCompleted || widget.completed;
+                return Padding(
+                  padding: EdgeInsets.only(left: sIdx == 0 ? 0 : 7),
+                  child: GestureDetector(
+                    onTap: widget.onTapReps,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: setDone ? theme.teal : Colors.transparent,
+                        border: Border.all(
+                          color: setDone || isActive
+                              ? theme.teal
+                              : theme.border,
+                          width: setDone || isActive ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: setDone
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: theme.isDark ? Colors.black : Colors.white,
+                            )
+                          : Text(
+                              '${sIdx + 1}',
+                              style: AppFonts.compact(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isActive ? theme.text1 : theme.text2,
+                              ),
+                            ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

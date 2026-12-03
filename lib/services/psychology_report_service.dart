@@ -87,6 +87,8 @@ class HabitReportData {
   final int pureMindStreak;
   final int lifePlanGoalsDone;
   final int lifePlanGoalsTotal;
+  final List<Map<String, dynamic>> debtItems;
+  final List<Map<String, dynamic>> lifeGoals;
 
   HabitReportData({
     required this.userName,
@@ -104,6 +106,8 @@ class HabitReportData {
     this.pureMindStreak = 0,
     this.lifePlanGoalsDone = 0,
     this.lifePlanGoalsTotal = 0,
+    this.debtItems = const [],
+    this.lifeGoals = const [],
   });
 
   int get totalWaterGlasses =>
@@ -570,7 +574,7 @@ class PsychologyReportService {
             '${d.score}%',
             '${d.prayersDone}/${d.prayersTotal}',
             '${d.tasksDone}/${d.tasksTotal}',
-            '${d.waterGlasses}gl',
+            '${d.waterGlasses} glasses',
             fStr,
             wStr,
             '${d.incomeAmount}/${d.expenseAmount}',
@@ -579,6 +583,92 @@ class PsychologyReportService {
           ];
         }).toList(),
       ),
+      if (data.debtItems.isNotEmpty) ...[
+        pw.SizedBox(height: 12),
+        pw.Text(
+          'DEBT PAYOFF TRACKER (CARRIED ACROSS MONTHS)',
+          style: pw.TextStyle(
+            color: ReportColors.gold,
+            fontSize: 9,
+            font: fontBold,
+            letterSpacing: 1.2,
+          ),
+        ),
+        pw.SizedBox(height: 6),
+        pw.TableHelper.fromTextArray(
+          headerStyle: pw.TextStyle(
+            color: ReportColors.gold,
+            fontSize: 7.5,
+            font: fontBold,
+          ),
+          cellStyle: pw.TextStyle(
+            color: ReportColors.text,
+            fontSize: 7.5,
+            font: fontRegular,
+          ),
+          headerDecoration: const pw.BoxDecoration(color: ReportColors.cardBg),
+          rowDecoration: const pw.BoxDecoration(color: ReportColors.cardBg2),
+          border: pw.TableBorder.all(color: ReportColors.border, width: 0.4),
+          cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          headers: const ['Debt Name', 'Paid', 'Total', 'Remaining'],
+          data: data.debtItems.map((debt) {
+            final total = (debt['totalAmount'] as num?)?.toInt() ?? 0;
+            final paid = (debt['paidAmount'] as num?)?.toInt() ?? 0;
+            final rem = (total - paid).clamp(0, total);
+            return [
+              (debt['name'] ?? 'Debt').toString(),
+              '$paid',
+              '$total',
+              '$rem',
+            ];
+          }).toList(),
+        ),
+      ],
+      if (data.lifeGoals.isNotEmpty) ...[
+        pw.SizedBox(height: 12),
+        pw.Text(
+          'GOALS MATRIX (PARKED & ACTION — CARRIED ACROSS MONTHS)',
+          style: pw.TextStyle(
+            color: ReportColors.teal,
+            fontSize: 9,
+            font: fontBold,
+            letterSpacing: 1.2,
+          ),
+        ),
+        pw.SizedBox(height: 6),
+        pw.TableHelper.fromTextArray(
+          headerStyle: pw.TextStyle(
+            color: ReportColors.teal,
+            fontSize: 7.5,
+            font: fontBold,
+          ),
+          cellStyle: pw.TextStyle(
+            color: ReportColors.text,
+            fontSize: 7.5,
+            font: fontRegular,
+          ),
+          headerDecoration: const pw.BoxDecoration(color: ReportColors.cardBg),
+          rowDecoration: const pw.BoxDecoration(color: ReportColors.cardBg2),
+          border: pw.TableBorder.all(color: ReportColors.border, width: 0.4),
+          cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          headers: const ['Goal / Thought', 'Section', 'Type', 'Progress', 'Status'],
+          data: data.lifeGoals.map((g) {
+            final sec = g['section'] == 'left' ? 'Parked' : 'Action';
+            final kind = g['section'] == 'left'
+                ? '-'
+                : (g['kind'] == 'buy' ? 'Buy' : 'Act');
+            final pct = (((g['progress'] as num?)?.toDouble() ?? 0.0) * 100).round();
+            final done = g['isDone'] == true || g['isCompleted'] == true;
+            return [
+              (g['title'] ?? '').toString(),
+              sec,
+              kind,
+              '$pct%',
+              done ? 'Completed' : 'Active',
+            ];
+          }).toList(),
+        ),
+      ],
     ];
   }
 
