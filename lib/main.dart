@@ -10648,39 +10648,32 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                 color: theme.teal,
                 borderRadius: BorderRadius.circular(12),
               ),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.play_arrow_rounded,
+                    color: theme.isDark ? Colors.black : Colors.white,
+                    size: 22,
                   ),
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.play_arrow_rounded,
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Start Workout',
+                      style: AppFonts.display(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                         color: theme.isDark ? Colors.black : Colors.white,
-                        size: 22,
                       ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'Start Workout',
-                          style: AppFonts.display(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: theme.isDark ? Colors.black : Colors.white,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
