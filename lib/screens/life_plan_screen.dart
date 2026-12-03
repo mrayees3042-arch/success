@@ -101,24 +101,6 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
   String _selectedSection = 'right'; // 'left' = Parked (Out of Control), 'right' = Action (In My Control)
   final Set<String> _expandedGoalIds = {};
   final Set<String> _swipedGoalIds = {};
-  List<bool> _weeklyOutcomes = List<bool>.filled(5, false);
-
-  static const _weeklyOutcomeLabels = [
-    'Shipped 1 real deliverable',
-    'Prayed all 5 daily prayers (5+ days)',
-    'Completed 3+ workouts',
-    'Zero impulsive spending',
-    'Completed daily Muhasabah (5+ days)',
-  ];
-
-  String get _currentWeekKey {
-    final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    final y = monday.year.toString().padLeft(4, '0');
-    final m = monday.month.toString().padLeft(2, '0');
-    final d = monday.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
 
   // Native iOS Theme Constants
   static const Color _kAccentTeal = Color(0xFF32D9B6);
@@ -218,35 +200,6 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
   void initState() {
     super.initState();
     _loadProgress();
-    _loadWeeklyScorecard();
-  }
-
-  Future<void> _loadWeeklyScorecard() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('weekly_scorecard_$_currentWeekKey');
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw) as List;
-        final list = List<bool>.filled(5, false);
-        for (int i = 0; i < 5 && i < decoded.length; i++) {
-          list[i] = decoded[i] == true;
-        }
-        if (mounted) {
-          setState(() => _weeklyOutcomes = list);
-        }
-      } catch (_) {}
-    }
-  }
-
-  Future<void> _toggleWeeklyOutcome(int idx) async {
-    final prefs = await SharedPreferences.getInstance();
-    HapticService.selection();
-    AudioService.playHabitComplete();
-    setState(() => _weeklyOutcomes[idx] = !_weeklyOutcomes[idx]);
-    await prefs.setString(
-      'weekly_scorecard_$_currentWeekKey',
-      jsonEncode(_weeklyOutcomes),
-    );
   }
 
   Future<void> _loadProgress() async {
@@ -1370,104 +1323,6 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ],
-              if (_selectedSection == 'right') ...[
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, bottom: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'WEEKLY OUTCOME SCORECARD',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.08 * 11,
-                          color: text2,
-                        ),
-                      ),
-                      Text(
-                        '${_weeklyOutcomes.where((v) => v).length} / 5',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _kAccentTeal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: surfaceColor,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: hairlineColor, width: 0.5),
-                  ),
-                  child: Column(
-                    children: List.generate(_weeklyOutcomeLabels.length, (i) {
-                      final done = _weeklyOutcomes[i];
-                      return Column(
-                        children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _toggleWeeklyOutcome(i),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 20,
-                                    height: 20,
-                                    decoration: BoxDecoration(
-                                      color: done
-                                          ? _kAccentTeal
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: done ? _kAccentTeal : text3,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: done
-                                        ? const Icon(
-                                            Icons.check_rounded,
-                                            size: 14,
-                                            color: Colors.black,
-                                          )
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      _weeklyOutcomeLabels[i],
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: done
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                        color: done ? text1 : text2,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (i < _weeklyOutcomeLabels.length - 1)
-                            Divider(
-                              height: 0.5,
-                              thickness: 0.5,
-                              color: hairlineColor,
-                            ),
-                        ],
-                      );
-                    }),
                   ),
                 ),
               ],

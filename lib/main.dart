@@ -785,7 +785,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       "Quran 1 page",
       "Evening adhkar",
       "No phone 1hr after Fajr",
-      "No phone before sleep",
+      "No phone 1hr before sleep",
       "Adhkar before sleep",
       "Sleep before 11",
     ]) {
@@ -1167,7 +1167,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         'Quran 1 page',
         'Evening adhkar',
         'No phone 1hr after Fajr',
-        'No phone before sleep',
+        'No phone 1hr before sleep',
         'Adhkar before sleep',
         'Sleep before 11',
       ];
@@ -6961,7 +6961,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
     "Quran 1 page",
     "Evening adhkar",
     "No phone 1hr after Fajr",
-    "No phone before sleep",
+    "No phone 1hr before sleep",
     "Adhkar before sleep",
     "Sleep before 11",
   ];
@@ -11126,19 +11126,23 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                                         },
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 5,
+                                            horizontal: 14,
+                                            vertical: 7,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: theme.elevated,
-                                            borderRadius: BorderRadius.circular(8),
+                                            color: theme.card,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: theme.border,
+                                              width: 0.6,
+                                            ),
                                           ),
                                           child: Text(
-                                            'Day $dayNum of ${_plan.length} ›',
+                                            'Day $dayNum of ${_plan.length}  ›',
                                             style: AppFonts.compact(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.w600,
-                                              color: theme.text2,
+                                              color: theme.text1,
                                             ),
                                           ),
                                         ),
@@ -11147,9 +11151,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Bodyweight, day $dayNum of ${_plan.length}',
+                                    'Bodyweight',
                                     style: AppFonts.text(
-                                      fontSize: 14,
+                                      fontSize: 15,
                                       color: theme.text2,
                                     ),
                                   ),
@@ -11198,9 +11202,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                               ),
                             ),
                             const SizedBox(height: 16),
-                            Divider(height: 0.5, thickness: 0.5, color: theme.border),
 
-                            // 2. FULL-WIDTH EXERCISE ROWS
+                            // 2. EXERCISE LIST (Active card + flat divider rows)
                             KeyedSubtree(
                               key: ValueKey(_selectedSplit.title),
                               child: Column(
@@ -11247,31 +11250,45 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                                           }
                                         },
                                       ),
-                                      Divider(
-                                        height: 0.5,
-                                        thickness: 0.5,
-                                        color: theme.border,
-                                      ),
+                                      if (!isActiveRow && index < _selectedSplit.exercises.length - 1)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                                          child: Divider(
+                                            height: 0.5,
+                                            thickness: 0.5,
+                                            color: theme.border,
+                                          ),
+                                        ),
                                     ],
                                   );
                                 }),
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
 
-                            // 3. UNDERLINED ADD EXERCISE LINK
+                            // 3. ADD EXERCISE ROW (+ Add exercise to day X)
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 20),
                               child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
                                 onTap: () => _showAddNewWorkoutModal(theme),
-                                child: Text(
-                                  'Add an exercise to ${_selectedSplit.title.toLowerCase()}',
-                                  style: AppFonts.text(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.text1,
-                                    decoration: TextDecoration.underline,
-                                  ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.add_rounded,
+                                      size: 20,
+                                      color: theme.text2,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Add exercise to day $dayNum',
+                                      style: AppFonts.text(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.text2,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -11290,7 +11307,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                           width: double.infinity,
                           decoration: BoxDecoration(
                             color: theme.teal,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           alignment: Alignment.center,
                           child: Text(
@@ -20249,8 +20266,94 @@ class _ExerciseLogRowWidgetState extends State<ExerciseLogRowWidget>
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final isActive = widget.isActive && !widget.completed && !widget.isLibrary;
-    final subtitleText =
-        '${widget.reps} ${_isIsometric ? 'sec' : 'reps'}, ${primaryMuscle.toLowerCase()}';
+    final unitText = '${widget.reps} ${_isIsometric ? 'sec' : 'reps'}';
+    final subText = '$primaryMuscle, last time ${widget.reps}';
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                normalizeExerciseName(widget.exercise[0]),
+                style: AppFonts.text(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: widget.completed ? theme.text3 : theme.text1,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              unitText,
+              style: AppFonts.compact(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: widget.completed ? theme.text3 : theme.text1,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          subText,
+          style: AppFonts.text(
+            fontSize: 13,
+            color: theme.text2,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: List.generate(widget.sets.clamp(1, 5), (sIdx) {
+            final setDone = sIdx < widget.setsCompleted || widget.completed;
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: sIdx == 0 ? 0 : 8),
+                child: GestureDetector(
+                  onTap: widget.onTapReps,
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: setDone
+                          ? theme.teal
+                          : (isActive
+                              ? theme.teal.withValues(alpha: 0.10)
+                              : Colors.transparent),
+                      border: Border.all(
+                        color: setDone || isActive ? theme.teal : theme.border,
+                        width: setDone || isActive ? 1.2 : 0.8,
+                      ),
+                    ),
+                    child: setDone
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 18,
+                            color: theme.isDark ? Colors.black : Colors.white,
+                          )
+                        : Text(
+                            '${sIdx + 1}',
+                            style: AppFonts.compact(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: widget.theme.text1,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -20259,99 +20362,23 @@ class _ExerciseLogRowWidgetState extends State<ExerciseLogRowWidget>
         SoundManager.playTapClick();
         widget.onTapReps();
       },
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: isActive
-              ? theme.teal.withValues(alpha: 0.08)
-              : Colors.transparent,
-          border: isActive
-              ? Border(left: BorderSide(color: theme.teal, width: 3.5))
-              : null,
-        ),
-        padding: EdgeInsets.fromLTRB(isActive ? 16.5 : 20, 16, 20, 16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    normalizeExerciseName(widget.exercise[0]),
-                    style: AppFonts.text(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: widget.completed ? theme.text3 : theme.text1,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitleText,
-                    style: AppFonts.text(
-                      fontSize: 13,
-                      color: theme.text2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Last time ${widget.reps}',
-                    style: AppFonts.text(
-                      fontSize: 12.5,
-                      color: theme.text3,
-                    ),
-                  ),
-                ],
+      child: isActive
+          ? Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: theme.border, width: 0.6),
               ),
+              child: content,
+            )
+          : Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: content,
             ),
-            const SizedBox(width: 10),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(widget.sets.clamp(1, 5), (sIdx) {
-                final setDone = sIdx < widget.setsCompleted || widget.completed;
-                return Padding(
-                  padding: EdgeInsets.only(left: sIdx == 0 ? 0 : 7),
-                  child: GestureDetector(
-                    onTap: widget.onTapReps,
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: setDone ? theme.teal : Colors.transparent,
-                        border: Border.all(
-                          color: setDone || isActive
-                              ? theme.teal
-                              : theme.border,
-                          width: setDone || isActive ? 1.5 : 1.0,
-                        ),
-                      ),
-                      child: setDone
-                          ? Icon(
-                              Icons.check_rounded,
-                              size: 16,
-                              color: theme.isDark ? Colors.black : Colors.white,
-                            )
-                          : Text(
-                              '${sIdx + 1}',
-                              style: AppFonts.compact(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isActive ? theme.text1 : theme.text2,
-                              ),
-                            ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
