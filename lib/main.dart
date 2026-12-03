@@ -479,7 +479,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   Future<void> _loadUserProfile() async {
     final prefs = await SharedPreferences.getInstance();
     var name = prefs.getString('user_name');
-    if (name != null && name.trim().toLowerCase() == 'rayees3042') {
+    if (name != null &&
+        (name.trim().toLowerCase() == 'rayees3042' ||
+            name.trim().toLowerCase() == 'rayees')) {
       name = 'Rayees';
       await prefs.setString('user_name', 'Rayees');
       FirebaseSyncService.instance.scheduleAutoSyncUp();
@@ -2585,126 +2587,123 @@ class _TodayScreenState extends State<TodayScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header row
+          // Row 1: Title + Glasses/Liters Pill (never truncates)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.water_drop_outlined,
-                      size: 18,
-                      color: widget.theme.teal,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Water Intake',
-                        style: AppFonts.display(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: widget.theme.text1,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  GestureDetector(
-                    onTap: () {
-                      if (glasses > 0) {
-                        HapticService.selection();
-                        widget.onWaterChange(glasses - 1);
-                      }
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: widget.theme.elevated,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: widget.theme.border,
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.remove_rounded,
-                        size: 18,
-                        color: widget.theme.text1,
-                      ),
-                    ),
+                  Icon(
+                    Icons.water_drop_outlined,
+                    size: 18,
+                    color: widget.theme.teal,
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: widget.theme.teal.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: widget.theme.teal.withValues(alpha: 0.35),
-                        width: 0.5,
-                      ),
-                    ),
-                    child: Text(
-                      '$glasses/10 glasses · ${consumed.toStringAsFixed(1)}L',
-                      style: AppFonts.compact(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: widget.theme.teal,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () {
-                      if (glasses < 10) {
-                        HapticService.selection();
-                        widget.onWaterChange(glasses + 1);
-                      }
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: widget.theme.teal.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: widget.theme.teal.withValues(alpha: 0.4),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.add_rounded,
-                        size: 18,
-                        color: widget.theme.teal,
-                      ),
+                  Text(
+                    'Water Intake',
+                    style: AppFonts.display(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: widget.theme.text1,
                     ),
                   ),
                 ],
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: widget.theme.teal.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: widget.theme.teal.withValues(alpha: 0.35),
+                    width: 0.5,
+                  ),
+                ),
+                child: Text(
+                  '$glasses/10 glasses · ${consumed.toStringAsFixed(1)}L',
+                  style: AppFonts.compact(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: widget.theme.teal,
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          // Progress bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: (glasses / 10.0).clamp(0.0, 1.0),
-              minHeight: 5,
-              backgroundColor: widget.theme.isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : widget.theme.border,
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF38BDF8)),
-            ),
+          const SizedBox(height: 14),
+
+          // Row 2: 40x40 Stepper - | Progress Bar | 40x40 Stepper +
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () {
+                  if (glasses > 0) {
+                    HapticService.selection();
+                    widget.onWaterChange(glasses - 1);
+                  }
+                },
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: widget.theme.elevated,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: widget.theme.border,
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.remove_rounded,
+                    size: 18,
+                    color: widget.theme.text1,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: (glasses / 10.0).clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: widget.theme.isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : widget.theme.border,
+                    valueColor: const AlwaysStoppedAnimation(Color(0xFF38BDF8)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: () {
+                  if (glasses < 10) {
+                    HapticService.selection();
+                    widget.onWaterChange(glasses + 1);
+                  }
+                },
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: widget.theme.teal.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: widget.theme.teal.withValues(alpha: 0.4),
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 18,
+                    color: widget.theme.teal,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
 
@@ -2713,7 +2712,7 @@ class _TodayScreenState extends State<TodayScreen>
             children: [
               chunkPill(
                 label: 'Morning',
-                subtitle: '3 gl (0.75L)',
+                subtitle: '3 glasses (0.75L)',
                 targetGlasses: 3,
                 isDone: morningDone,
                 onTap: () {
@@ -2723,7 +2722,7 @@ class _TodayScreenState extends State<TodayScreen>
               const SizedBox(width: 8),
               chunkPill(
                 label: 'Afternoon',
-                subtitle: '3 gl (1.5L)',
+                subtitle: '3 glasses (1.5L)',
                 targetGlasses: 6,
                 isDone: afternoonDone,
                 onTap: () {
@@ -2733,7 +2732,7 @@ class _TodayScreenState extends State<TodayScreen>
               const SizedBox(width: 8),
               chunkPill(
                 label: 'Evening',
-                subtitle: '4 gl (2.5L)',
+                subtitle: '4 glasses (2.5L)',
                 targetGlasses: 10,
                 isDone: eveningDone,
                 onTap: () {
@@ -8174,24 +8173,24 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 children: [
                   _buildMiniCard(
                     label: 'Pure Mind',
-                    value: _habNoFap ? 'Clean' : 'Reset',
-                    valueColor: _habNoFap ? appColors.emerald : appColors.red,
+                    value: _habNoFap ? 'Clean' : 'Pending',
+                    valueColor: _habNoFap ? appColors.emerald : appColors.text3,
                     appColors: appColors,
                   ),
                   const SizedBox(width: 8),
                   _buildMiniCard(
                     label: 'Bad Habits',
-                    value: _habNoBadHabits ? 'Clean' : 'Reset',
+                    value: _habNoBadHabits ? 'Clean' : 'Pending',
                     valueColor:
-                        _habNoBadHabits ? appColors.emerald : appColors.red,
+                        _habNoBadHabits ? appColors.emerald : appColors.text3,
                     appColors: appColors,
                   ),
                   const SizedBox(width: 8),
                   _buildMiniCard(
                     label: 'Fast Food',
-                    value: _habNoFastFood ? 'Clean' : 'Reset',
+                    value: _habNoFastFood ? 'Clean' : 'Pending',
                     valueColor:
-                        _habNoFastFood ? appColors.emerald : appColors.red,
+                        _habNoFastFood ? appColors.emerald : appColors.text3,
                     appColors: appColors,
                   ),
                 ],
@@ -8281,30 +8280,33 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       ),
                     )
                   : Column(
-                      children: _debtItems.map((d) {
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: List.generate(_debtItems.length, (i) {
+                        final d = _debtItems[i];
                         final name = (d['name'] ?? 'Debt').toString();
                         final total = (d['totalAmount'] as num?)?.toInt() ?? 0;
                         final paid = (d['paidAmount'] as num?)?.toInt() ?? 0;
                         final rem = (total - paid).clamp(0, total);
                         return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          padding: EdgeInsets.only(
+                            bottom: i == _debtItems.length - 1 ? 0 : 12,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  style: AppFonts.text(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: appColors.text1,
-                                  ),
+                              Text(
+                                name,
+                                style: AppFonts.text(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: appColors.text1,
                                 ),
                               ),
+                              const SizedBox(height: 3),
                               Text(
-                                '₹$paid / ₹$total (₹$rem left)',
+                                'Paid ₹$paid of ₹$total  ·  ₹$rem left',
                                 style: AppFonts.compact(
-                                  fontSize: 12,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: rem == 0
                                       ? appColors.emerald
@@ -8314,7 +8316,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             ],
                           ),
                         );
-                      }).toList(),
+                      }),
                     ),
             ),
 
@@ -8416,35 +8418,28 @@ class _HabitsScreenState extends State<HabitsScreen> {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Flexible(
-              flex: 3,
+            Expanded(
               child: Text(
                 title,
                 style: AppFonts.compact(
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: appColors.text1,
                 ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
+                softWrap: true,
+                maxLines: 2,
               ),
             ),
             if (rightText != null) ...[
-              const SizedBox(width: 8),
-              Flexible(
-                flex: 2,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    rightText,
-                    style: AppFonts.text(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: rightColor ?? appColors.text2,
-                    ),
-                  ),
+              const SizedBox(width: 10),
+              Text(
+                rightText,
+                style: AppFonts.text(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: rightColor ?? appColors.text2,
                 ),
               ),
             ],
