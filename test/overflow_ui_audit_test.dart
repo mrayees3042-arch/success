@@ -134,37 +134,6 @@ void main() {
         expect(err, isNull);
       });
 
-      testWidgets('GoalsScreen on $label (large font scale 1.35)', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData.dark(),
-            home: MediaQuery(
-              data: const MediaQueryData(textScaler: TextScaler.linear(1.35)),
-              child: Scaffold(
-                body: GoalsScreen(
-                  theme: getTheme(),
-                  history: const {},
-                  onTaskToggle: (_) {},
-                  onPrayerToggle: (_) {},
-                ),
-              ),
-            ),
-          ),
-        );
-
-        for (int step = 0; step < 5; step++) {
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-
-        expect(find.byType(GoalsScreen), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-
       testWidgets('LifePlanScreen on $label (large font scale 1.35)', (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;

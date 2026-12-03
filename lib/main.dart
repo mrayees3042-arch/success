@@ -331,11 +331,12 @@ final darkTheme = _appTheme(Brightness.dark);
 
 ThemeData _appTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
-  final textColor = isDark ? const Color(0xFFF2F2FF) : const Color(0xFF1A1A2E);
-  final textMuted = isDark ? const Color(0xFF9090BB) : const Color(0xFF8A8580);
+  final tc = isDark ? oledDarkTheme : oledLightTheme;
+  final textColor = tc.text1;
+  final textMuted = tc.text3;
 
   final baseTextTheme = TextTheme(
-    displayLarge: AppFonts.display(fontSize: 32, fontWeight: FontWeight.w800, color: textColor),
+    displayLarge: AppFonts.display(fontSize: 34, fontWeight: FontWeight.w800, color: textColor),
     displayMedium: AppFonts.display(fontSize: 28, fontWeight: FontWeight.w700, color: textColor),
     displaySmall: AppFonts.display(fontSize: 24, fontWeight: FontWeight.w700, color: textColor),
     headlineLarge: AppFonts.display(fontSize: 22, fontWeight: FontWeight.w700, color: textColor),
@@ -346,10 +347,10 @@ ThemeData _appTheme(Brightness brightness) {
     titleSmall: AppFonts.text(fontSize: 13, fontWeight: FontWeight.w500, color: textMuted),
     bodyLarge: AppFonts.text(fontSize: 15, fontWeight: FontWeight.w400, color: textColor),
     bodyMedium: AppFonts.text(fontSize: 13, fontWeight: FontWeight.w400, color: textColor),
-    bodySmall: AppFonts.text(fontSize: 11, fontWeight: FontWeight.w400, color: textMuted),
-    labelLarge: AppFonts.compact(fontSize: 12, fontWeight: FontWeight.w600, color: textColor),
-    labelMedium: AppFonts.compact(fontSize: 11, fontWeight: FontWeight.w600, color: textMuted),
-    labelSmall: AppFonts.compact(fontSize: 10, fontWeight: FontWeight.w600, color: textMuted),
+    bodySmall: AppFonts.text(fontSize: 12, fontWeight: FontWeight.w400, color: textMuted),
+    labelLarge: AppFonts.compact(fontSize: 13, fontWeight: FontWeight.w600, color: textColor),
+    labelMedium: AppFonts.compact(fontSize: 12, fontWeight: FontWeight.w600, color: textMuted),
+    labelSmall: AppFonts.compact(fontSize: 11, fontWeight: FontWeight.w600, color: textMuted),
   );
 
   return ThemeData(
@@ -366,19 +367,19 @@ ThemeData _appTheme(Brightness brightness) {
       'sans-serif',
     ],
     textTheme: _withArabicFallback(baseTextTheme),
-    scaffoldBackgroundColor: isDark
-        ? const Color(0xFF1C1C2E)
-        : const Color(0xFFF5F0E8),
-    cardColor: isDark ? const Color(0xFF2A2A3E) : const Color(0xFFFFFFFF),
-    primaryColor: const Color(0xFF1D9E75),
+    scaffoldBackgroundColor: tc.bg,
+    cardColor: tc.card,
+    primaryColor: tc.teal,
     colorScheme: isDark
-        ? const ColorScheme.dark(
-            primary: Color(0xFF1D9E75),
-            secondary: Color(0xFFD4AF37),
+        ? ColorScheme.dark(
+            primary: tc.teal,
+            secondary: tc.teal,
+            surface: tc.card,
           )
-        : const ColorScheme.light(
-            primary: Color(0xFF1D9E75),
-            secondary: Color(0xFFD4AF37),
+        : ColorScheme.light(
+            primary: tc.teal,
+            secondary: tc.teal,
+            surface: tc.card,
           ),
   );
 }
@@ -970,45 +971,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     _saveHistory();
   }
 
-  ThemeColors _dayTheme() {
-    return const ThemeColors(
-      isDark: false,
-      bg: Color(0xFFF5F0E8), // Light theme background
-      card: Color(0xFFFFFFFF), // Light theme card
-      border: Color(0xFFDDD8CC), // Light theme border
-      divider: Color(0xFFDDD8CC), // Light theme divider
-      navBg: Color(0xFFF9F7F2), // Light theme nav background
-      text1: Color(0xFF1A1A2E), // Light theme text
-      text2: Color(0xFF2A2A3E), // Light theme text
-      text3: Color(0xFF8A8580), // Light theme muted text
-      text4: Color(0xFF9A9585), // Light theme very muted text
-      gold: Color(0xFFB8860B),
-      teal: Color(0xFF0A7A5A),
-      blue: Color(0xFF1A6FA0),
-      red: Color(0xFFC0392B),
-      green: Color(0xFF0A7A5A),
-    );
-  }
+  ThemeColors _dayTheme() => oledLightTheme;
 
-  ThemeColors _nightTheme() {
-    return const ThemeColors(
-      isDark: true,
-      bg: cBg, // Use new dark background constant
-      card: cCard, // Use new dark card constant
-      border: cCardBorder, // Use new dark border constant
-      divider: cCardBorder, // Use new dark border constant
-      navBg: cBg, // Use new dark background constant for nav
-      text1: cText, // Use new dark text constant
-      text2: cText, // Use new dark text constant
-      text3: cSub, // Use new dark muted text constant
-      text4: cSub2, // Use new dark very muted text constant
-      gold: cGold, // Use new gold constant
-      teal: cEmerald, // Use new emerald constant
-      blue: cAzure, // Use new azure constant
-      red: cRose, // Use new rose constant
-      green: cEmerald, // Use new emerald constant for general green
-    );
-  }
+  ThemeColors _nightTheme() => oledDarkTheme;
 
   void _toggleTheme() {
     if (!mounted) return;
@@ -2502,7 +2467,11 @@ class _TodayScreenState extends State<TodayScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('💧', style: TextStyle(fontSize: 16)),
+                    Icon(
+                      Icons.water_drop_outlined,
+                      size: 18,
+                      color: widget.theme.teal,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -2521,7 +2490,6 @@ class _TodayScreenState extends State<TodayScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Micro stepper -
                   GestureDetector(
                     onTap: () {
                       if (glasses > 0) {
@@ -2530,47 +2498,45 @@ class _TodayScreenState extends State<TodayScreen>
                       }
                     },
                     child: Container(
-                      width: 24,
-                      height: 24,
+                      width: 40,
+                      height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: widget.theme.isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.black.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '−',
-                        style: AppFonts.compact(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: widget.theme.text2,
+                        color: widget.theme.elevated,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: widget.theme.border,
+                          width: 0.5,
                         ),
+                      ),
+                      child: Icon(
+                        Icons.remove_rounded,
+                        size: 18,
+                        color: widget.theme.text1,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
+                      color: widget.theme.teal.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
+                        color: widget.theme.teal.withValues(alpha: 0.35),
                         width: 0.5,
                       ),
                     ),
                     child: Text(
-                      '$glasses/10 · ${consumed.toStringAsFixed(1)}L',
+                      '$glasses/10 glasses · ${consumed.toStringAsFixed(1)}L',
                       style: AppFonts.compact(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF38BDF8),
+                        color: widget.theme.teal,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  // Micro stepper +
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () {
                       if (glasses < 10) {
@@ -2579,20 +2545,21 @@ class _TodayScreenState extends State<TodayScreen>
                       }
                     },
                     child: Container(
-                      width: 24,
-                      height: 24,
+                      width: 40,
+                      height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '+',
-                        style: AppFonts.compact(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF38BDF8),
+                        color: widget.theme.teal.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: widget.theme.teal.withValues(alpha: 0.4),
+                          width: 0.5,
                         ),
+                      ),
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 18,
+                        color: widget.theme.teal,
                       ),
                     ),
                   ),
@@ -2960,24 +2927,27 @@ class _TodayScreenState extends State<TodayScreen>
   int? _noBadHabitsLastReset;
   int? _noFastFoodLastReset;
 
-  // 3 Clean Habits
-  bool _habNoBadHabits = true;
-  bool _habFastFood = true;
-  bool _habNoFap = true;
+  // 3 Clean Habits (opt-in per day so Day 1 is never pre-ticked green)
+  bool _habNoBadHabits = false;
+  bool _habFastFood = false;
+  bool _habNoFap = false;
 
   Future<void> _loadNoBadHabitsState() async {
     final prefs = await SharedPreferences.getInstance();
+    final todayStr = dayKey(DateTime.now());
     if (!mounted) return;
     setState(() {
-      _habNoBadHabits = prefs.getBool('hab_no_bad_habits') ?? prefs.getBool('hab_no_smoking') ?? true;
-      _habFastFood = prefs.getBool('hab_no_fastfood') ?? true;
-      _habNoFap = prefs.getBool('hab_no_fap') ?? true;
+      _habNoBadHabits = prefs.getBool('clean_confirmed_hab_no_bad_habits_$todayStr') ?? false;
+      _habFastFood = prefs.getBool('clean_confirmed_hab_no_fastfood_$todayStr') ?? false;
+      _habNoFap = prefs.getBool('clean_confirmed_hab_no_fap_$todayStr') ?? false;
     });
   }
 
   Future<void> _saveHabit(String key, bool value) async {
     final prefs = await SharedPreferences.getInstance();
+    final todayStr = dayKey(DateTime.now());
     await prefs.setBool(key, value);
+    await prefs.setBool('clean_confirmed_${key}_$todayStr', value);
   }
 
   void _toggleHabit(String key, bool current) {
@@ -3431,17 +3401,19 @@ class _TodayScreenState extends State<TodayScreen>
     const fapColor = Color(0xFF818CF8);
 
     final allClean = _habNoBadHabits && _habFastFood && _habNoFap;
-    final effectiveStreak = (allClean && maxStreak == 0) ? 1 : maxStreak;
+    final effectiveStreak = maxStreak;
     final milestones = [7, 14, 30, 60, 90, 180];
 
     String motivationalText() {
-      if (effectiveStreak >= 180) return 'Half a year! You are legendary 👑';
-      if (effectiveStreak >= 90) return 'Three months strong! 🏆';
-      if (effectiveStreak >= 30) return 'Incredible self-control! 🌟';
-      if (effectiveStreak >= 14) return 'Two weeks! Keep pushing 🚀';
-      if (effectiveStreak >= 7) return 'One week down, stay strong! 💪';
-      if (effectiveStreak >= 1) return 'Streak active. Keep going strong! 🔥';
-      return 'Today is a clean slate. Stay focused! 🌱';
+      if (effectiveStreak >= 180) return 'Half a year clean.';
+      if (effectiveStreak >= 90) return 'Three months strong.';
+      if (effectiveStreak >= 30) return '30+ days of self-control.';
+      if (effectiveStreak >= 14) return 'Two weeks consistent.';
+      if (effectiveStreak >= 7) return 'One week clean.';
+      if (effectiveStreak >= 1) return 'Streak active. Keep going.';
+      return allClean
+          ? 'Clean day confirmed.'
+          : 'Tap each item to confirm today clean.';
     }
 
     Widget subHabitRow({
@@ -3567,7 +3539,7 @@ class _TodayScreenState extends State<TodayScreen>
 
     String streakDisplay;
     if (maxStreak == 0) {
-      streakDisplay = allClean ? 'Day 1 (Clean)' : 'Today Started';
+      streakDisplay = allClean ? 'Day 1' : '0 Days';
     } else if (maxStreak == 1) {
       streakDisplay = '1 Day';
     } else {
@@ -4755,25 +4727,20 @@ class _TodayScreenState extends State<TodayScreen>
                     ),
                   ),
                   const SizedBox(height: 2),
-                  ShaderMask(
-                    shaderCallback: (bounds) => LinearGradient(
-                      colors: isDark
-                          ? const [Color(0xFFD4A843), Color(0xFFF5D78E)]
-                          : const [Color(0xFF8C6208), Color(0xFFB8860B)],
-                    ).createShader(bounds),
-                    child: Text(
-                      displayUserName,
-                      style: AppFonts.display(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: Colors.white,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
+                  Text(
+                    displayUserName,
+                    style: AppFonts.display(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                      height: 1.18,
+                      color: widget.theme.text1,
                     ),
+                    softWrap: true,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     '${_hijriApprox()} • ${shortDate(now)}',
                     style: AppFonts.text(
@@ -4945,72 +4912,7 @@ class _TodayScreenState extends State<TodayScreen>
       backgroundColor: widget.theme.bg,
       body: Stack(
         children: [
-          // 1. Ambient fixed auroras (only in dark mode)
-          if (widget.theme.isDark) ...[
-            Positioned(
-              top: -60,
-              right: -80,
-              child: Container(
-                width: 350,
-                height: 350,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [const Color(0x3000C896), const Color(0x0000C896)],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 280,
-              left: -120,
-              child: Container(
-                width: 380,
-                height: 380,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [const Color(0x20E8B84B), const Color(0x00E8B84B)],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -80,
-              right: -60,
-              child: Container(
-                width: 320,
-                height: 320,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [const Color(0x200D4F3C), const Color(0x000D4F3C)],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 500,
-              right: 40,
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [const Color(0x15A78BFA), const Color(0x00A78BFA)],
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 90, sigmaY: 90),
-                child: const SizedBox.shrink(),
-              ),
-            ),
-          ],
-          // 3. Scrollable Content
+          // Main Scrollable Content (OLED unified surface)
           Column(
             children: [
               _buildHeader(),
@@ -6089,7 +5991,7 @@ class _TodayScreenState extends State<TodayScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  hasStarted ? '$displayScore / 100' : 'Start Today',
+                  hasStarted ? '$displayScore%' : 'Start Today',
                   style: AppFonts.display(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
@@ -6099,10 +6001,10 @@ class _TodayScreenState extends State<TodayScreen>
                 const SizedBox(height: 2),
                 Text(
                   hasStarted
-                      ? '${(todayScore).round()}% daily goals completed'
+                      ? 'Prayers, tasks & water weighted score'
                       : 'Check off your first prayer or task',
                   style: AppFonts.text(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                     color: hasStarted ? const Color(0xFF2DD4A8) : widget.theme.text3,
                   ),
@@ -6199,7 +6101,7 @@ class _TodayScreenState extends State<TodayScreen>
                     ),
                   ),
                   child: Text(
-                    fardDone == 0 ? '5 Ahead' : '$fardDone of 5 Done',
+                    '$fardDone / 5 Fard',
                     style: AppFonts.compact(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -6548,7 +6450,7 @@ class _GlassCard extends StatelessWidget {
     required this.child,
     this.padding,
     this.border,
-    this.radius = 18,
+    this.radius = 14,
     this.glowColor,
   });
   final ThemeColors theme;
@@ -6557,54 +6459,19 @@ class _GlassCard extends StatelessWidget {
   final BoxBorder? border;
   final double radius;
   final Color? glowColor;
-  final double blurSigma = 12.0;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = theme.isDark;
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
+        color: theme.card,
         borderRadius: BorderRadius.circular(radius),
-        border:
-            border ??
-            Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06),
-              width: 0.5,
-            ),
-        boxShadow: isDark
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: const Color(0xFF3C321E).withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+        border: border ?? Border.all(color: theme.border, width: 0.5),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(radius),
-            ),
-            padding: padding,
-            child: child,
-          ),
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
+      padding: padding,
+      child: child,
     );
   }
 }
@@ -6898,644 +6765,6 @@ class _PulsingDotState extends State<PulsingDot>
           ),
         );
       },
-    );
-  }
-}
-
-class GoalsScreen extends StatefulWidget {
-  const GoalsScreen({
-    super.key,
-    required this.theme,
-    required this.history,
-    required this.onTaskToggle,
-    required this.onPrayerToggle,
-  });
-
-  final ThemeColors theme;
-  final Map<String, DayRecord> history;
-  final ValueChanged<int> onTaskToggle;
-  final ValueChanged<String> onPrayerToggle;
-
-  @override
-  State<GoalsScreen> createState() => _GoalsScreenState();
-}
-
-class _GoalsScreenState extends State<GoalsScreen> {
-  int? _markedIndex;
-  static const List<String> _weeklyOutcomeQuestions = [
-    'Moved primary focus to a verifiable milestone',
-    'Solved a hard problem without stalling',
-    'Tested & documented what I built',
-    'Avoided switching to an unrelated distraction',
-    'Produced an external result (not just prep)',
-  ];
-  List<bool> _weeklyChecks = List<bool>.filled(5, false);
-
-  String get _currentWeekKey {
-    final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-    return dayKey(monday);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadWeeklyScorecard();
-  }
-
-  Future<void> _loadWeeklyScorecard() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('weekly_scorecard_$_currentWeekKey');
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = (jsonDecode(raw) as List).map((e) => e == true).toList();
-        if (decoded.length == _weeklyOutcomeQuestions.length && mounted) {
-          setState(() => _weeklyChecks = decoded);
-        }
-      } catch (_) {}
-    }
-  }
-
-  Future<void> _toggleWeeklyCheck(int index) async {
-    HapticService.selection();
-    SoundManager.playTapClick();
-    final updated = List<bool>.from(_weeklyChecks);
-    updated[index] = !updated[index];
-    setState(() => _weeklyChecks = updated);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'weekly_scorecard_$_currentWeekKey',
-      jsonEncode(updated),
-    );
-  }
-
-  Widget _buildWeeklyOutcomeScorecard(ThemeColors theme) {
-    final doneCount = _weeklyChecks.where((c) => c).length;
-    final totalCount = _weeklyOutcomeQuestions.length;
-    final isSunday = DateTime.now().weekday == DateTime.sunday;
-    final accent = theme.isDark ? const Color(0xFF2DD4A8) : theme.teal;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: accent.withValues(alpha: isSunday ? 0.55 : 0.25),
-          width: isSunday ? 1.2 : 0.8,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.isDark
-                ? Colors.black.withValues(alpha: 0.22)
-                : const Color(0xFF3C321E).withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(Icons.fact_check_rounded, size: 17, color: accent),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        isSunday
-                            ? 'SUNDAY OUTCOME REVIEW'
-                            : 'WEEKLY OUTCOME SCORECARD',
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.compact(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.0,
-                          color: accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$doneCount / $totalCount',
-                  style: AppFonts.compact(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Measure completed proof, not hours spent preparing.',
-            style: AppFonts.text(
-              fontSize: 12,
-              color: theme.text3,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...List.generate(totalCount, (idx) {
-            final checked = _weeklyChecks[idx];
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _toggleWeeklyCheck(idx),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: checked ? accent : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: checked ? accent : theme.border,
-                          width: 1.4,
-                        ),
-                      ),
-                      child: checked
-                          ? Icon(
-                              Icons.check_rounded,
-                              size: 13,
-                              color: theme.isDark ? Colors.black : Colors.white,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _weeklyOutcomeQuestions[idx],
-                        style: AppFonts.text(
-                          fontSize: 12.5,
-                          fontWeight: checked ? FontWeight.w600 : FontWeight.w400,
-                          color: checked ? theme.text1 : theme.text2,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  void _markToday(int taskIndex) {
-    HapticFeedback.lightImpact();
-    if (taskIndex == -1) {
-      for (final prayer in kPrayerNames) {
-        if (!(recordFor(widget.history, DateTime.now()).prayers[prayer] ??
-            false)) {
-          widget.onPrayerToggle(prayer);
-        }
-      }
-    } else if (taskIndex >= 0 &&
-        taskIndex < kTodayTasks.length &&
-        !recordFor(widget.history, DateTime.now()).tasks[taskIndex]) {
-      widget.onTaskToggle(taskIndex);
-    }
-    setState(() => _markedIndex = taskIndex);
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (mounted && _markedIndex == taskIndex) {
-        setState(() => _markedIndex = null);
-      }
-    });
-  }
-
-  Color _getGoalColor(String title) {
-    switch (title) {
-      case 'Quran Reading':
-        return const Color(0xFF00C853);
-      case 'TIA Portal Study':
-        return const Color(0xFF2979FF);
-      case 'Morning Walk':
-        return const Color(0xFF00BCD4);
-      case 'Workout':
-        return const Color(0xFFFF6D00);
-      case 'Productive Phone':
-        return const Color(0xFFD50000);
-      case 'All 6 Prayers':
-      case 'All 7 Prayers':
-        return const Color(0xFFD4A843);
-      default:
-        return kTeal;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = widget.theme;
-
-    int maxStreak = 0;
-    int activeGoals = 0;
-    double totalProgress = 0;
-
-    final List<Widget> goalCards = [];
-    for (int i = 0; i < kTodayTasks.length; i++) {
-      if (kTodayTasks[i].title == 'Drink 2.5L Water') {
-        continue;
-      }
-      final streak = calcStreak(widget.history, i);
-      maxStreak = max(maxStreak, streak);
-      if (streak > 0) {
-        activeGoals++;
-      } // No color in TodayTask
-      totalProgress += (streak / 30).clamp(0.0, 1.0);
-      if (goalCards.any((w) => w.key == ValueKey(i))) {
-        continue;
-      }
-      goalCards.add(_taskGoal(kTodayTasks[i], i));
-    }
-
-    final prayerStreak = calcPrayerStreak(widget.history);
-    maxStreak = max(maxStreak, prayerStreak);
-    if (prayerStreak > 0) {
-      activeGoals++;
-    }
-    totalProgress += (prayerStreak / 30).clamp(0.0, 1.0);
-    goalCards.add(
-      _taskGoal(
-        TodayTask(
-          Icons.mosque,
-          'All 6 Prayers',
-          'Tahajjud to Isha every day',
-        ),
-        -1,
-      ),
-    );
-
-    final totalGoals = goalCards.length;
-    final avgProgress = totalGoals > 0
-        ? (totalProgress / totalGoals * 100).round()
-        : 0;
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 160),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Goals',
-              style: AppFonts.display(
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                color: theme.text1,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Your Today tasks are your goals',
-              style: AppFonts.text(
-                fontSize: 13.5,
-                color: theme.text3,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Motivational banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 16,
-              ),
-              decoration: BoxDecoration(
-                color: theme.isDark ? const Color(0xFF1A1B24) : Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: theme.gold.withValues(alpha: 0.35),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.isDark
-                        ? Colors.black.withValues(alpha: 0.25)
-                        : const Color(0xFF3C321E).withValues(alpha: 0.05),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: theme.gold.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 22,
-                      color: theme.gold,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          maxStreak > 0
-                              ? '$maxStreak day streak — Keep it going!'
-                              : 'Start your streak today',
-                          style: AppFonts.display(
-                            color: theme.text1,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          maxStreak > 0
-                              ? '$activeGoals of $totalGoals goals active this month'
-                              : 'Complete any daily task or all 6 prayers to build momentum',
-                          style: AppFonts.text(
-                            color: theme.text3,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            _buildWeeklyOutcomeScorecard(theme),
-            const SizedBox(height: 20),
-
-            ...goalCards,
-
-            const SizedBox(height: 16),
-
-            // Summary row
-            _GlassCard(
-              theme: theme,
-              radius: 16,
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Total Progress: $activeGoals/$totalGoals goals active - $avgProgress% this month',
-                textAlign: TextAlign.center,
-                style: AppFonts.text(
-                  // Use DM Sans
-                  color: theme.text3,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _taskGoal(TodayTask task, int taskIndex) {
-    final theme = widget.theme;
-    final streak = taskIndex == -1
-        ? calcPrayerStreak(widget.history)
-        : calcStreak(widget.history, taskIndex);
-    final progress = (streak / 30).clamp(0.0, 1.0);
-    final todayRecord = recordFor(widget.history, DateTime.now());
-    final isDone =
-        _markedIndex == taskIndex ||
-        (taskIndex == -1
-            ? (todayRecord.prayerDone >= kPrayerNames.length)
-            : taskIndex >= 0 &&
-                  taskIndex < kTodayTasks.length &&
-                  taskIndex < todayRecord.tasks.length &&
-                  todayRecord.tasks[taskIndex]);
-    // The task.color is not used in the new TodayTask definition.
-    final goalColor = _getGoalColor(task.title);
-
-    return Container(
-      // Positional fix
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: theme.card, // Use cCard
-        border: Border.all(color: theme.border, width: 1),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: theme.isDark
-                ? Colors.black.withValues(alpha: 0.2)
-                : const Color(0xFF3C321E).withValues(alpha: 0.05),
-            blurRadius: theme.isDark ? 8 : 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Left colored accent border
-            Container(width: 4, color: goalColor), // Use goalColor
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        // Icon with matching gradient background
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                goalColor.withValues(alpha: 0.3),
-                                goalColor.withValues(alpha: 0.1),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: goalColor.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Icon(
-                            task.icon,
-                            color: goalColor,
-                            size: 22,
-                          ), // Use goalColor
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                task.title,
-                                style: AppFonts.text(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.text1,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                task.tag,
-                                style: AppFonts.text(
-                                  fontSize: 12,
-                                  color: theme.text3,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    // Thicker progress bar with percentage
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: theme.isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : Colors.black.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: progress,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    // Use goalColor
-                                    colors: [
-                                      goalColor.withValues(alpha: 0.5),
-                                      goalColor,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(4),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: goalColor.withValues(alpha: 0.4),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          '${(progress * 100).round()}%',
-                          style: AppFonts.display(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: goalColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // Streak badge
-                        Flexible(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.local_fire_department,
-                                size: 16,
-                                color: Colors.orange,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  '$streak days',
-                                  style: AppFonts.display(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: theme.text1,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // Mark Done Button
-                        GestureDetector(
-                          onTap: () => _markToday(taskIndex),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: goalColor, width: 1.5),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                isDone ? 'Done' : 'Mark Done',
-                                style: AppFonts.display(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDone ? goalColor : theme.text1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -7926,7 +7155,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
     }
 
     // 5. Water Data
-    final double waterVolume = (_selectedWaterGlasses * 260) / 1000;
+    final double waterVolume = (_selectedWaterGlasses * 250) / 1000;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -7945,29 +7174,32 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _formatSelectedDate(_selectedDate).toUpperCase(),
+                        '${_formatSelectedDate(_selectedDate).toUpperCase()} · 30-DAY AUDIT',
                         style: AppFonts.text(
-                          fontSize: 10,
-                          letterSpacing: 2.0,
+                          fontSize: 11,
+                          letterSpacing: 1.4,
                           fontWeight: FontWeight.w700,
-                          color: appColors.gold,
+                          color: appColors.emerald,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Habits & Momentum',
+                        'Habits',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.display(
-                          fontSize: 24,
+                          fontSize: 34,
                           fontWeight: FontWeight.w800,
+                          letterSpacing: -0.68,
                           color: appColors.text1,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Your authentic daily progression',
+                        'Historical log & daily audit',
                         style: AppFonts.text(
-                          fontSize: 12,
-                          color: appColors.text3,
+                          fontSize: 13,
+                          color: appColors.text2,
                         ),
                       ),
                     ],
@@ -8045,7 +7277,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${record.doneTotal} of 9 core goals completed',
+                      '${record.doneTotal} of ${record.total} daily items completed',
                       style: AppFonts.text(
                         fontSize: 13,
                         color: appColors.text2,
@@ -8139,32 +7371,15 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     )
                   : Column(
                       children: [
-                        for (int i = 0; i < kTodayTasks.length; i += 2)
+                        for (int i = 0; i < kTodayTasks.length; i++)
                           Padding(
                             padding: EdgeInsets.only(
-                              bottom: (i + 2 < kTodayTasks.length) ? 8.0 : 0.0,
+                              bottom: (i + 1 < kTodayTasks.length) ? 8.0 : 0.0,
                             ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: _buildHabitTaskCard(
-                                    kTodayTasks[i],
-                                    i < record.tasks.length && record.tasks[i] == true,
-                                    appColors,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                if (i + 1 < kTodayTasks.length)
-                                  Expanded(
-                                    child: _buildHabitTaskCard(
-                                      kTodayTasks[i + 1],
-                                      (i + 1) < record.tasks.length && record.tasks[i + 1] == true,
-                                      appColors,
-                                    ),
-                                  )
-                                else
-                                  const Expanded(child: SizedBox.shrink()),
-                              ],
+                            child: _buildHabitTaskCard(
+                              kTodayTasks[i],
+                              i < record.tasks.length && record.tasks[i] == true,
+                              appColors,
                             ),
                           ),
                       ],
@@ -8394,7 +7609,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    '3 gl (0.75L)',
+                                    '3 glasses (0.75L)',
                                     style: AppFonts.compact(
                                       fontSize: 9.5,
                                       color: _selectedWaterGlasses >= 3
@@ -8453,7 +7668,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    '3 gl (1.5L)',
+                                    '3 glasses (1.5L)',
                                     style: AppFonts.compact(
                                       fontSize: 9.5,
                                       color: _selectedWaterGlasses >= 6
@@ -8512,7 +7727,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    '4 gl (2.5L)',
+                                    '4 glasses (2.5L)',
                                     style: AppFonts.compact(
                                       fontSize: 9.5,
                                       color: _selectedWaterGlasses >= 10
@@ -11366,95 +10581,73 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final sets = parseSets(firstEx[1]);
     final reps = parseReps(firstEx[1]);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: theme.isDark
-                ? const Color(0xFF1C1C1E).withOpacity(0.85)
-                : Colors.white.withOpacity(0.85),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: theme.isDark
-                  ? Colors.white.withOpacity(0.06)
-                  : Colors.white.withOpacity(0.9),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: theme.isDark
-                    ? Colors.black.withOpacity(0.35)
-                    : const Color(0xFF3C321E).withOpacity(0.06),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Apple Fitness+ Segmented Step Indicator
-              Row(
-                children: List.generate(exercisesCount, (idx) {
-                  final ex = _selectedSplit.exercises[idx];
-                  final k = '${_selectedSplit.title}|${ex[0]}';
-                  final isDone = _exerciseStates[k]?.completed == true;
-                  final isCurrent = idx == 0 && !isDone;
-                  return Expanded(
-                    child: Container(
-                      height: 4,
-                      margin: EdgeInsets.only(right: idx < exercisesCount - 1 ? 5 : 0),
-                      decoration: BoxDecoration(
-                        color: isDone
-                            ? (theme.isDark ? const Color(0xFF2DD4A8) : const Color(0xFF0D9488))
-                            : (isCurrent
-                                ? (theme.isDark ? const Color(0xFF2DD4A8).withValues(alpha: 0.5) : const Color(0xFF0D9488).withValues(alpha: 0.5))
-                                : (theme.isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.06))),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 16),
-
-              // The Session Focus Title
-              Text(
-                _selectedSplit.title,
-                style: AppFonts.display(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: theme.text1,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$exercisesCount Exercises · Est. 25 min · Bodyweight',
-                style: AppFonts.text(
-                  fontSize: 13.5,
-                  color: theme.isDark ? const Color(0xFFA0A0B5) : const Color(0xFF475569),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Single Primary Action Button
-              GestureDetector(
-                onTap: _startTodayWorkout,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.border, width: 0.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Segmented Step Indicator
+          Row(
+            children: List.generate(exercisesCount, (idx) {
+              final ex = _selectedSplit.exercises[idx];
+              final k = '${_selectedSplit.title}|${ex[0]}';
+              final isDone = _exerciseStates[k]?.completed == true;
+              final isCurrent = idx == 0 && !isDone;
+              return Expanded(
                 child: Container(
-                  height: 50,
-                  width: double.infinity,
+                  height: 4,
+                  margin: EdgeInsets.only(right: idx < exercisesCount - 1 ? 5 : 0),
                   decoration: BoxDecoration(
-                    color: theme.isDark ? const Color(0xFF2DD4A8) : const Color(0xFF0D9488),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (theme.isDark ? const Color(0xFF2DD4A8) : const Color(0xFF0D9488)).withValues(alpha: 0.25),
+                    color: isDone
+                        ? theme.teal
+                        : (isCurrent
+                            ? theme.teal.withValues(alpha: 0.45)
+                            : theme.elevated),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 16),
+
+          // The Session Focus Title
+          Text(
+            _selectedSplit.title,
+            style: AppFonts.display(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: theme.text1,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$exercisesCount Exercises · Est. 25 min · Bodyweight',
+            style: AppFonts.text(
+              fontSize: 13.5,
+              color: theme.text2,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // Single Primary Action Button
+          GestureDetector(
+            onTap: _startTodayWorkout,
+            child: Container(
+              height: 50,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: theme.teal,
+                borderRadius: BorderRadius.circular(12),
+              ),
                         blurRadius: 14,
                         offset: const Offset(0, 4),
                       ),
@@ -11570,25 +10763,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     return SafeArea(
       child: Stack(
         children: [
-          // Atmosphere Glow
           Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.0, -0.4),
-                  radius: 0.8,
-                  colors: theme.isDark
-                      ? [
-                          const Color(0xFF12122A),
-                          const Color(0xFF0B0B14),
-                        ]
-                      : [
-                          const Color(0xFFF5F2EB),
-                          const Color(0xFFE8E4DB),
-                        ],
-                ),
-              ),
-            ),
+            child: ColoredBox(color: theme.bg),
           ),
 
           // Main screen view
@@ -11616,8 +10792,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
-                  clipBehavior: Clip.none,
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -11631,30 +10806,29 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                                 Text(
                                   'TRAINING',
                                   style: AppFonts.text(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.08,
-                                    color: theme.isDark ? const Color(0xFF8B8B9A) : const Color(0xFF6B6560),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.2,
+                                    color: theme.text3,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   _weekdayName(DateTime.now()),
-                                  style: AppFonts.text(
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.5,
-                                    color: theme.isDark ? const Color(0xFFE8E8F0) : const Color(0xFF1C1914),
+                                  style: AppFonts.display(
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.68,
+                                    color: theme.text1,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${_selectedSplit.title} · $exercisesCount Exercises · ~25 Min',
                                   style: AppFonts.text(
-                                    fontSize: 15,
-                                    color: theme.isDark ? const Color(0xFF8B8B9A) : const Color(0xFF6B6560),
+                                    fontSize: 13.5,
+                                    color: theme.text2,
                                     fontWeight: FontWeight.w400,
-                                    letterSpacing: -0.24,
                                   ),
                                 ),
                               ],
@@ -16016,12 +15190,12 @@ class _IncomeScreenState extends State<IncomeScreen>
               Expanded(
                 flex: 3,
                 child: Text(
-                  'INCOME',
-                  style: AppFonts.text(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.08,
-                    color: colors.text3,
+                  'Income',
+                  style: AppFonts.display(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.68,
+                    color: colors.text1,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -16041,9 +15215,7 @@ class _IncomeScreenState extends State<IncomeScreen>
                       decoration: BoxDecoration(
                         color: streak > 0
                             ? colors.emerald.withValues(alpha: 0.12)
-                            : (colors.theme.isDark
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : Colors.black.withValues(alpha: 0.04)),
+                            : colors.elevated,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: streak > 0
@@ -16055,15 +15227,18 @@ class _IncomeScreenState extends State<IncomeScreen>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            streak > 0 ? '🌱' : '💼',
-                            style: const TextStyle(fontSize: 11),
+                          Icon(
+                            streak > 0
+                                ? Icons.trending_up_rounded
+                                : Icons.account_balance_wallet_outlined,
+                            size: 13,
+                            color: streak > 0 ? colors.emerald : colors.text2,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             streak > 0 ? '$streak days logged' : 'Log daily',
                             style: AppFonts.compact(
-                              fontSize: 11,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: streak > 0 ? colors.emerald : colors.text2,
                             ),
@@ -16157,7 +15332,7 @@ class _IncomeScreenState extends State<IncomeScreen>
           Center(
             child: Text(
               _hijriApprox(),
-              style: AppFonts.arabic(
+              style: AppFonts.text(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: colors.text2,
@@ -16710,23 +15885,12 @@ class _IncomeScreenState extends State<IncomeScreen>
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.theme.isDark ? const Color(0xFF1C1C1E) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: colors.card,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: colors.theme.isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06),
+          color: colors.cardBorder,
           width: 0.5,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.theme.isDark
-                ? Colors.black.withValues(alpha: 0.3)
-                : const Color(0xFF3C321E).withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -16896,7 +16060,8 @@ class _IncomeScreenState extends State<IncomeScreen>
                                 fontWeight: FontWeight.w700,
                                 color: colors.text1,
                               ),
-                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
+                              maxLines: 2,
                             ),
                           ),
                         ],
@@ -19216,23 +18381,12 @@ class _IncomeScreenState extends State<IncomeScreen>
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.theme.isDark ? const Color(0xFF1C1C1E) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: colors.card,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: colors.theme.isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06),
+          color: colors.cardBorder,
           width: 0.5,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: colors.theme.isDark
-                ? Colors.black.withValues(alpha: 0.3)
-                : const Color(0xFF3C321E).withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -19785,49 +18939,13 @@ class _IncomeScreenState extends State<IncomeScreen>
 
     return Stack(
       children: [
-        // Background atmosphere orbs
-        Positioned(
-          top: 60,
-          right: -40,
-          child: Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  colors.gold.withValues(alpha: 0.06),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 200,
-          left: -30,
-          child: Container(
-            width: 180,
-            height: 180,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  colors.emerald.withValues(alpha: 0.04),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Main content
+        // Main content (OLED unified surface)
         SafeArea(
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
             ),
-            padding: const EdgeInsets.only(top: 16, bottom: 120),
+            padding: const EdgeInsets.only(top: 16, bottom: 145),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

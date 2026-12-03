@@ -37,7 +37,8 @@ class LifeGoal {
   double progress;
   Color color;
   bool isDone;
-  String section; // 'left' (Out of My Control / Let Go) or 'right' (In My Control / I Can Do)
+  String section; // 'left' (Parked / Brain Dump) or 'right' (Action / Buy or Do)
+  String kind; // 'act' | 'buy'
   List<SubTask> subTasks;
 
   LifeGoal({
@@ -48,6 +49,7 @@ class LifeGoal {
     required this.color,
     this.isDone = false,
     this.section = 'right',
+    this.kind = 'act',
     List<SubTask>? subTasks,
   }) : subTasks = subTasks ?? [];
 
@@ -59,6 +61,7 @@ class LifeGoal {
     'color': color.toARGB32(),
     'isDone': isDone,
     'section': section,
+    'kind': kind,
     'subTasks': subTasks.map((t) => t.toJson()).toList(),
   };
 
@@ -70,6 +73,7 @@ class LifeGoal {
     color: Color(json['color'] as int),
     isDone: json['isDone'] as bool? ?? false,
     section: (json['section'] as String?) ?? 'right',
+    kind: (json['kind'] as String?) ?? 'act',
     subTasks: (json['subTasks'] as List?)
         ?.map((t) => SubTask.fromJson(t as Map<String, dynamic>))
         .toList() ?? [],
@@ -310,6 +314,7 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
     final titleCtrl = TextEditingController();
     final dateCtrl = TextEditingController();
     String section = defaultSection ?? _selectedSection;
+    String kind = 'act';
     final isDark = widget.theme.isDark;
     final sheetBg = isDark ? const Color(0xFF111214) : const Color(0xFFFFFFFF);
     final fieldBg = isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
@@ -469,7 +474,7 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                     decoration: InputDecoration(
                       filled: true,
                       fillColor: fieldBg,
-                      hintText: isLeft ? 'Context note (optional)' : 'Target deadline (e.g. Dec 2026)',
+                      hintText: isLeft ? 'Context note (optional)' : 'Target deadline or price (optional)',
                       hintStyle: TextStyle(color: text2, fontSize: 14),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       border: OutlineInputBorder(
@@ -478,6 +483,49 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                       ),
                     ),
                   ),
+                  if (!isLeft) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        for (final item in const [
+                          ('act', 'Action / Do'),
+                          ('buy', 'Thing to Buy'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () => setSheetState(() => kind = item.$1),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: kind == item.$1
+                                      ? _kAccentTeal.withValues(alpha: 0.16)
+                                      : fieldBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: kind == item.$1
+                                        ? _kAccentTeal
+                                        : Colors.transparent,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  item.$2,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: kind == item.$1 ? _kAccentTeal : text2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 20),
 
                   // Submit CTA
@@ -507,6 +555,7 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                           progress: 0.0,
                           color: _kAccentTeal,
                           section: section,
+                          kind: kind,
                         );
 
                         FocusScope.of(sheetContext).unfocus();
@@ -748,7 +797,7 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isLeft ? 'OUT OF MY CONTROL — LET GO' : 'IN MY CONTROL — ACTIONABLE',
+                      isLeft ? 'BRAIN DUMP — PARKED' : 'IN MY CONTROL — ACTION & BUY',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -759,8 +808,8 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                     const SizedBox(height: 3),
                     Text(
                       isLeft
-                          ? 'Dump ideas, worries, and uncontrollable factors here. Zero stress — no need to manage.'
-                          : 'Goals and steps within your power. Focus your daily execution and energy here.',
+                          ? 'Dump ideas, worries, and things you cannot control right now out of your head.'
+                          : 'Things you can buy, build, or act on. Move parked ideas here when ready.',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
@@ -992,8 +1041,8 @@ class _LifePlanScreenState extends State<LifePlanScreen> {
                           const SizedBox(height: 2),
                           Text(
                             goal.deadline.isNotEmpty && goal.deadline != 'Ongoing'
-                                ? '${isLeft ? "Parked" : "Actionable"} · ${goal.deadline}'
-                                : (isLeft ? 'Parked thought' : 'Actionable goal'),
+                                ? '${isLeft ? "Parked" : (goal.kind == "buy" ? "Buy" : "Action")} · ${goal.deadline}'
+                                : (isLeft ? 'Parked thought' : (goal.kind == 'buy' ? 'Thing to buy' : 'Actionable goal')),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w400,

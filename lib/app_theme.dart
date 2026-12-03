@@ -32,6 +32,7 @@ class ThemeColors {
   const ThemeColors({
     required this.bg,
     required this.card,
+    this.elevated = const Color(0xFF1C1C1E),
     required this.border,
     required this.divider,
     required this.navBg,
@@ -49,6 +50,7 @@ class ThemeColors {
 
   final Color bg;
   final Color card;
+  final Color elevated;
   final Color border;
   final Color divider;
   final Color navBg;
@@ -64,47 +66,48 @@ class ThemeColors {
   final bool isDark;
 }
 
+const ThemeColors oledLightTheme = ThemeColors(
+  isDark: false,
+  bg: Color(0xFFF2F2F7),
+  card: Color(0xFFFFFFFF),
+  elevated: Color(0xFFE5E5EA),
+  border: Color(0x1F000000),
+  divider: Color(0x1F000000),
+  navBg: Color(0xFFF9F9FB),
+  text1: Color(0xFF000000),
+  text2: Color(0xFF3C3C43),
+  text3: Color(0xFF6C6C70),
+  text4: Color(0xFF8E8E93),
+  gold: Color(0xFFD49218),
+  teal: Color(0xFF0D9488),
+  blue: Color(0xFF0284C7),
+  red: Color(0xFFFF3B30),
+  green: Color(0xFF0D9488),
+);
+
+const ThemeColors oledDarkTheme = ThemeColors(
+  isDark: true,
+  bg: Color(0xFF000000),
+  card: Color(0xFF111214),
+  elevated: Color(0xFF1C1C1E),
+  border: Color(0x17FFFFFF),
+  divider: Color(0x17FFFFFF),
+  navBg: Color(0xFF0A0A0C),
+  text1: Color(0xFFF5F5F7),
+  text2: Color(0xFFAEAEB2),
+  text3: Color(0xFF8E8E93),
+  text4: Color(0xFF5A5A5E),
+  gold: Color(0xFFF5B642),
+  teal: Color(0xFF32D9B6),
+  blue: Color(0xFF38BDF8),
+  red: Color(0xFFFF453A),
+  green: Color(0xFF32D9B6),
+);
+
 ThemeColors getTheme() {
   final hour = DateTime.now().hour;
   final isDay = hour >= 6 && hour < 20;
-
-  if (isDay) {
-    return const ThemeColors(
-      isDark: false,
-      bg: Color(0xFFF5F0E8),
-      card: Color(0xFFFFFFFF),
-      border: Color(0xFFDDD8CC),
-      divider: Color(0xFFDDD8CC),
-      navBg: Color(0xFFF9F7F2),
-      text1: Color(0xFF1E293B), // Primary / Headings (soft charcoal, not pure harsh black)
-      text2: Color(0xFF475569), // Secondary (calm slate)
-      text3: Color(0xFF64748B), // Tertiary / Captions / Metadata (neutral muted)
-      text4: Color(0xFF94A3B8), // Quaternary / Subtle details
-      gold: Color(0xFFB8860B),
-      teal: Color(0xFF0A7A5A),
-      blue: Color(0xFF1A6FA0),
-      red: Color(0xFFC0392B),
-      green: Color(0xFF0A7A5A),
-    );
-  }
-
-  return const ThemeColors(
-    isDark: true,
-    bg: cBg,
-    card: cCard,
-    border: cCardBorder,
-    divider: cCardBorder,
-    navBg: cBg,
-    text1: Color(0xFFF1F5F9), // Crisp off-white for headings
-    text2: Color(0xFFCBD5E1), // Soft readable light slate
-    text3: Color(0xFF94A3B8), // Calm muted grey
-    text4: Color(0xFF64748B), // Subtle detail
-    gold: cGold,
-    teal: cEmerald,
-    blue: cAzure,
-    red: cRose,
-    green: cEmerald,
-  );
+  return isDay ? oledLightTheme : oledDarkTheme;
 }
 
 class AppColors {
@@ -112,46 +115,38 @@ class AppColors {
 
   AppColors(this.theme);
 
-  Color get bg => theme.isDark ? const Color(0xFF0A0A0F) : const Color(0xFFF5F0E8);
-  Color get card => theme.isDark ? const Color(0x14FFFFFF) : const Color(0xFFFFFFFF);
-  Color get cardBorder => theme.isDark ? const Color(0x18FFFFFF) : const Color(0x0F000000);
-  Color get cardSolid => theme.isDark ? const Color(0xFF151520) : const Color(0xFFFFFFFF);
-  Color get gold => theme.isDark ? const Color(0xFFFF5500) : const Color(0xFFB8860B);
-  Color get gold2 => theme.isDark ? const Color(0xFFFF8844) : const Color(0xFFD4A843);
-  Color get gold3 => theme.isDark ? const Color(0x1AFF5500) : const Color(0x1FB8860B);
-  Color get emerald => theme.isDark ? const Color(0xFF2ECC71) : const Color(0xFF0A7A5A);
-  Color get emerald2 => theme.isDark ? const Color(0x142ECC71) : const Color(0x140A7A5A);
-  Color get red => theme.isDark ? const Color(0xFFE74C3C) : const Color(0xFFC0392B);
-  Color get red2 => theme.isDark ? const Color(0x14E74C3C) : const Color(0x14C0392B);
+  Color get bg => theme.bg;
+  Color get card => theme.card;
+  Color get cardBorder => theme.border;
+  Color get cardSolid => theme.card;
+  Color get elevated => theme.elevated;
+  Color get gold => theme.teal;
+  Color get gold2 => theme.gold;
+  Color get gold3 => theme.teal.withValues(alpha: 0.14);
+  Color get emerald => theme.teal;
+  Color get emerald2 => theme.teal.withValues(alpha: 0.12);
+  Color get red => theme.red;
+  Color get red2 => theme.red.withValues(alpha: 0.12);
   Color get text1 => theme.text1;
   Color get text2 => theme.text2;
   Color get text3 => theme.text3;
   Color get text4 => theme.text4;
-  Color get track => theme.isDark ? const Color(0x14FFFFFF) : const Color(0x0F000000);
-  Color get pink => const Color(0xFFFF007F);
+  Color get track => theme.elevated;
+  Color get pink => theme.teal;
 
-  // ── Antigravity Workout Tokens ──
-  Color get auroraText => theme.isDark ? const Color(0xFFF0F0F5) : const Color(0xFF1C1914);
-  Color get auroraTextSec => theme.isDark ? const Color(0xFFA0A0B5) : const Color(0xFF475569);
-  Color get auroraTextMuted => theme.isDark ? const Color(0xFF8E8EA8) : const Color(0xFF64748B);
-  Color get auroraTeal => theme.isDark ? const Color(0xFF2DD4A8) : const Color(0xFF0D9488);
-  Color get auroraTealSoft => theme.isDark ? const Color(0x262DD4A8) : const Color(0x1F0D9488);
-  Color get solarGold => theme.isDark ? const Color(0xFFD4A843) : const Color(0xFFB48A2A);
-  Color get solarGoldSoft => theme.isDark ? const Color(0x1FD4A843) : const Color(0x1AB48A2A);
-  Color get auroraCoral => theme.isDark ? const Color(0xFFF87171) : const Color(0xFFDC584C);
-  Color get glassSurface => theme.isDark ? const Color(0xFF141423).withOpacity(0.65) : Colors.white.withOpacity(0.72);
-  Color get glassBorder => theme.isDark ? Colors.white.withOpacity(0.08) : Colors.white.withOpacity(0.85);
-  Color get glassBorderBottom => theme.isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.04);
-  Color get voidBg => theme.isDark ? const Color(0xFF0B0B14) : const Color(0xFFF0EDE6);
+  // ── Unified Workout & Surface Tokens ──
+  Color get auroraText => theme.text1;
+  Color get auroraTextSec => theme.text2;
+  Color get auroraTextMuted => theme.text3;
+  Color get auroraTeal => theme.teal;
+  Color get auroraTealSoft => theme.teal.withValues(alpha: 0.15);
+  Color get solarGold => theme.gold;
+  Color get solarGoldSoft => theme.gold.withValues(alpha: 0.14);
+  Color get auroraCoral => theme.red;
+  Color get glassSurface => theme.card;
+  Color get glassBorder => theme.border;
+  Color get glassBorderBottom => theme.border;
+  Color get voidBg => theme.bg;
 
-  List<BoxShadow>? get shadow {
-    if (theme.isDark) return null;
-    return [
-      const BoxShadow(
-        color: Color(0x0F000000),
-        blurRadius: 12,
-        offset: Offset(0, 2),
-      ),
-    ];
-  }
+  List<BoxShadow>? get shadow => null;
 }
