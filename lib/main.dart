@@ -781,10 +781,13 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     await prefs.remove('fast_status_$key');
     await prefs.remove('water_$key');
     for (var name in [
+      "Morning adhkar",
       "Quran 1 page",
       "Evening adhkar",
       "No phone 1hr after Fajr",
-      "Sleep before midnight",
+      "No phone before sleep",
+      "Adhkar before sleep",
+      "Sleep before 11",
     ]) {
       await prefs.remove('islamic_habit_${name}_$key');
     }
@@ -1160,10 +1163,13 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       final totalSpan =
           endDate.difference(startDate).inDays.clamp(0, 365) + 1;
       const extraHabitNames = [
+        'Morning adhkar',
         'Quran 1 page',
         'Evening adhkar',
         'No phone 1hr after Fajr',
-        'Sleep before midnight',
+        'No phone before sleep',
+        'Adhkar before sleep',
+        'Sleep before 11',
       ];
 
       for (var i = 0; i < totalSpan; i++) {
@@ -6951,10 +6957,13 @@ class _HabitsScreenState extends State<HabitsScreen> {
   ];
 
   static const _extraHabitNames = [
+    "Morning adhkar",
     "Quran 1 page",
     "Evening adhkar",
     "No phone 1hr after Fajr",
-    "Sleep before midnight",
+    "No phone before sleep",
+    "Adhkar before sleep",
+    "Sleep before 11",
   ];
 
   @override
@@ -9877,14 +9886,14 @@ int parseSets(String description) {
 
 int parseReps(String description) {
   if (description.toLowerCase().contains('max')) {
-    return 15;
+    return 4;
   }
   final match = RegExp(r'x\s*([0-9]+)').firstMatch(description);
   if (match != null) {
-    return int.tryParse(match.group(1) ?? '') ?? 15;
+    return int.tryParse(match.group(1) ?? '') ?? 4;
   }
   final anyNumber = RegExp(r'([0-9]+)').firstMatch(description);
-  return int.tryParse(anyNumber?.group(1) ?? '') ?? 15;
+  return int.tryParse(anyNumber?.group(1) ?? '') ?? 4;
 }
 
 class WorkoutScreen extends StatefulWidget {
@@ -9931,10 +9940,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       icon: Icons.fitness_center,
       color: Colors.teal,
       exercises: [
-        ['Push-ups', '4 x 15 reps', 'Chest'],
-        ['Incline Push-ups', '4 x 15 reps', 'Incline'],
-        ['Pike Push-ups', '4 x 15 reps', 'Shoulders'],
-        ['Arm Circles', '4 x 15 reps', 'Shoulders & Arms'],
+        ['Push-ups', '4 x 4 reps', 'Chest'],
+        ['Incline Push-ups', '4 x 4 reps', 'Incline'],
+        ['Pike Push-ups', '4 x 4 reps', 'Shoulders'],
+        ['Arm Circles', '4 x 4 reps', 'Shoulders & Arms'],
       ],
     ),
     WorkoutDay(
@@ -9943,10 +9952,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       icon: Icons.accessibility_new_rounded,
       color: Colors.teal,
       exercises: [
-        ['Door Rows', '4 x 15 reps', 'Back'],
+        ['Door Rows', '4 x 4 reps', 'Back'],
         ['Plank Hold', '4 x 30 sec', 'Core'],
-        ['Leg Raises', '4 x 15 reps', 'Lower abs'],
-        ['Glute Bridges', '4 x 15 reps', 'Posterior chain'],
+        ['Leg Raises', '4 x 4 reps', 'Lower abs'],
+        ['Glute Bridges', '4 x 4 reps', 'Posterior chain'],
       ],
     ),
     WorkoutDay(
@@ -9955,10 +9964,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       icon: Icons.directions_run,
       color: Colors.teal,
       exercises: [
-        ['Bodyweight Squats', '4 x 15 reps', 'Full depth'],
-        ['Jump Squats', '4 x 15 reps', 'Explosive'],
-        ['Lunges', '4 x 15 reps', 'Each leg'],
-        ['Calf Raises', '4 x 15 reps', 'Calves'],
+        ['Bodyweight Squats', '4 x 4 reps', 'Full depth'],
+        ['Jump Squats', '4 x 4 reps', 'Explosive'],
+        ['Lunges', '4 x 4 reps', 'Each leg'],
+        ['Calf Raises', '4 x 4 reps', 'Calves'],
       ],
     ),
   ];
